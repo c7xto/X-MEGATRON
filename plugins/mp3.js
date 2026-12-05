@@ -12,7 +12,7 @@ const fs      = require('fs');
 const path    = require('path');
 const ffmpeg  = require('fluent-ffmpeg');
 const ffmpegPath = require('ffmpeg-static');
-const config  = require('../config');
+const { mediaSize, INLINE_MAX, DOC_MAX } = require('../library/mediaLimit');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
@@ -28,19 +28,20 @@ async function toMp3(buffer) {
   const outPath = tmp('mp3');
   fs.writeFileSync(inPath, buffer);
 
-  await new Promise((resolve, reject) => {
-    ffmpeg(inPath)
-      .toFormat('mp3')
-      .audioCodec('libmp3lame')
-      .audioQuality(2)
-      .save(outPath)
-      .on('end', resolve)
-      .on('error', reject);
-  });
-
-  const result = fs.readFileSync(outPath);
-  clean(inPath, outPath);
-  return result;
+  try {
+    await new Promise((resolve, reject) => {
+      ffmpeg(inPath)
+        .toFormat('mp3')
+        .audioCodec('libmp3lame')
+        .audioQuality(2)
+        .save(outPath)
+        .on('end', resolve)
+        .on('error', reject);
+    });
+    return fs.readFileSync(outPath);
+  } finally {
+    clean(inPath, outPath);
+  }
 }
 
 module.exports = {
@@ -70,6 +71,8 @@ module.exports = {
       if (!validTakeMp3.includes(mtype)) return reply('_reply to an audio_');
     }
 
+    if (mediaSize(m.quoted.msg) > DOC_MAX) return reply('_file too large (max 50 MB)_');
+
     await react(sock, m, '⏫');
 
     try {
@@ -78,11 +81,10 @@ module.exports = {
 
       const mp3 = await toMp3(buffer);
 
-      await sock.sendMessage(m.chat, {
-        audio:    mp3,
-        mimetype: 'audio/mpeg',
-        ptt:      false
-      }, { quoted: m });
+      // a long video can give an mp3 over the inline limit: send that as a document
+      await sock.sendMessage(m.chat, mp3.length > INLINE_MAX
+        ? { document: mp3, mimetype: 'audio/mpeg', fileName: 'audio.mp3' }
+        : { audio: mp3, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
 
       await react(sock, m, '✅');
     } catch (err) {
