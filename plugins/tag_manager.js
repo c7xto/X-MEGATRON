@@ -36,6 +36,8 @@ module.exports = {
     // =======================
     const groupMatch = text.match(/(\d+@g\.us)/)
     if (groupMatch) {
+      // tagging another group is owner-only; a group admin may only tag their own group
+      if (groupMatch[1] !== m.chat && !isOwner) return reply('_Owner only: cannot tag another group_')
       targetGroup = groupMatch[1]
     }
 
