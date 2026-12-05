@@ -5,6 +5,8 @@
 
 'use strict';
 
+const checkAdmin = require('../library/isAdmin');
+
 module.exports = {
   command: ['groupinfo', 'setgname', 'setgdesc', 'resetlink', 'mute', 'unmute'],
   category: 'group',
@@ -12,18 +14,7 @@ module.exports = {
   desc: 'Group management commands',
 
   async execute(sock, m, ctx) {
-    const { command, args, text, reply, isAdmin, isOwner, prefix } = ctx;
-
-    // Always fetch live admin status — never trust cached ctx.isBotAdmin
-    let botIsAdmin    = false;
-    let senderIsAdmin = false;
-    try {
-      const meta   = await sock.groupMetadata(m.chat);
-      const botNum = sock.user?.id?.split(':')[0] || '';
-      const sndNum = (m.sender || '').split('@')[0];
-      botIsAdmin    = meta.participants.some(p => p.id.split('@')[0] === botNum    && p.admin);
-      senderIsAdmin = meta.participants.some(p => p.id.split('@')[0] === sndNum    && p.admin);
-    } catch (_) {}
+    const { command, args, text, reply, isOwner, prefix } = ctx;
 
     // ── GROUPINFO (anyone in the group can run this) ──────────────
     if (command === 'groupinfo') {
@@ -59,6 +50,8 @@ module.exports = {
     }
 
     // ── Admin + bot-admin check for all other commands ────────────
+    // Live check that also handles LID ids (the bot's phone number != its id in LID groups)
+    const { isSenderAdmin: senderIsAdmin, isBotAdmin: botIsAdmin } = await checkAdmin(sock, m.chat, m.sender);
     if (!senderIsAdmin && !isOwner) {
       return reply('_This command is for group admins only_');
     }
