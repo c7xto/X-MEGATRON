@@ -8,7 +8,8 @@ if (!fs.existsSync(DATABASE_DIR)) {
 
 const SUDO_FILE = path.join(DATABASE_DIR, 'sudo.json');
 
-const extractDigits = (val) => val.replace(/[^0-9]/g, '');
+// digits of the number part only: '971501234567:12@s.whatsapp.net' -> '971501234567' (no device id)
+const extractDigits = (val) => String(val).split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
 
 const normalizeJid = (input) => {
   if (!input) return '';
@@ -37,9 +38,7 @@ const jidMatchesSuffix = (a, b) => {
   const da = extractDigits(a);
   const db = extractDigits(b);
   if (!da || !db) return false;
-  if (da === db) return true;
-  if (da.length >= 7 && db.length >= 7) return da.slice(-10) === db.slice(-10);
-  return false;
+  return da === db; // exact: matching on the last 10 digits mixed up different numbers
 };
 
 module.exports = {

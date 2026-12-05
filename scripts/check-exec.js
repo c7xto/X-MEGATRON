@@ -184,6 +184,37 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
     assert.strictEqual(sock.subject, 'New', 'group admin may rename in a LID group');
   }
 
+  // sudomanager: exact number match, bot's own jid (with device id) is recognised, mentions are read
+  {
+    const fs = require('fs'), path = require('path');
+    const f = path.join(__dirname, '..', 'database', 'sudo.json');
+    const saved = fs.existsSync(f) ? fs.readFileSync(f) : null;
+    try {
+      fs.writeFileSync(f, '[]');
+      const sudo = require('../plugins/sudomanager');
+      sock = mkSock(meta);
+      const run = async (cmd, text, quoted, mentioned) => {
+        m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.' + cmd + ' ' + text, quoted);
+        if (mentioned) m.mentionedJid = mentioned;
+        const out = [];
+        m.reply = async (t) => { out.push(t); };
+        await sudo.execute(sock, m, { command: cmd, args: text ? text.split(' ') : [], text, prefix: '.', sender: m.sender });
+        return out[0];
+      };
+      assert(/Cannot add the bot/.test(await run('setsudo', '15550001111')), 'bot number rejected even though sock.user.id has a device id');
+      assert(/Successfully added/.test(await run('setsudo', '971501234567')));
+      assert(/already in the sudo list/.test(await run('setsudo', '971501234567')));
+      assert(/Successfully added/.test(await run('setsudo', '441501234567')), 'different country, same last 10 digits is a different person');
+      assert(/Successfully added/.test(await run('setsudo', '', null, ['77001@lid'])), 'reads m.mentionedJid');
+      assert.strictEqual(JSON.parse(fs.readFileSync(f, 'utf8')).length, 3);
+      assert(/not in the sudo list/.test(await run('delsudo', '501234567')), 'delsudo needs the full number');
+      assert(/Successfully removed/.test(await run('delsudo', '441501234567')));
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(f, 'utf8')), ['971501234567@s.whatsapp.net', '77001@lid']);
+    } finally {
+      if (saved) fs.writeFileSync(f, saved); else fs.rmSync(f, { force: true });
+    }
+  }
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
