@@ -51,13 +51,13 @@ module.exports = {
       }
 
       if (media === "imageMessage")
-        return sock.sendMessage(target, { image: buffer }, { quoted: m })
+        return await sock.sendMessage(target, { image: buffer }, { quoted: m })
 
       if (media === "videoMessage")
-        return sock.sendMessage(target, { video: buffer }, { quoted: m })
+        return await sock.sendMessage(target, { video: buffer }, { quoted: m })
 
       if (media === "audioMessage")
-        return sock.sendMessage(target, { audio: buffer, mimetype: "audio/mpeg" }, { quoted: m })
+        return await sock.sendMessage(target, { audio: buffer, mimetype: msg.mimetype || "audio/mpeg" }, { quoted: m })
 
     } catch (e) {
       console.log("VV ERROR:", e)
