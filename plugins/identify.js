@@ -4,6 +4,7 @@ const fs        = require('fs');
 const path      = require('path');
 const axios     = require('axios');
 const FormData  = require('form-data');
+const { mediaSize, INLINE_MAX } = require('../library/mediaLimit');
 
 const TMP_DIR = path.join(__dirname, '..', 'database', 'tmp');
 if (!fs.existsSync(TMP_DIR)) fs.mkdirSync(TMP_DIR, { recursive: true });
@@ -34,6 +35,7 @@ module.exports = {
       const isVideo = m.quoted?.mtype === 'videoMessage';
 
       if (m.quoted && (isAudio || isVideo)) {
+        if (mediaSize(m.quoted.msg) > INLINE_MAX) return reply('_media too large (max 16 MB)_');
         await reply('_identifying song from media_');
 
         const buffer = await m.quoted.download().catch(() => null);
