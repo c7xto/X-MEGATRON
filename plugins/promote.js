@@ -72,9 +72,12 @@ module.exports = {
 
     try {
       await new Promise(r => setTimeout(r, 600));
-      await sock.groupParticipantsUpdate(m.chat, targets, action);
+      // no throw on a refused change: only announce the ones that went through
+      const res = await sock.groupParticipantsUpdate(m.chat, targets, action);
+      const done = res.filter(r => r.status === '200').map(r => r.jid || '');
+      if (!done.length) return reply(`_failed to ${command} user_`);
 
-      for (const jid of targets) {
+      for (const jid of done) {
         await sock.sendMessage(m.chat, {
           text: action === 'promote'
             ? `@${jid.split('@')[0]} _promoted as admin_`

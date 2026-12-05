@@ -128,6 +128,62 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   assert(cmdCount > 50, 'command count ' + cmdCount);
   delete global.pluginLoader;
 
+  // LID group: bot is "admin" only via its phone number on a LID participant; refused kicks/adds/promotes are not reported as success
+  const lidMeta = { participants: [
+    { id: '88001@lid', phoneNumber: '15550001111@s.whatsapp.net', admin: 'admin' },
+    { id: '88002@lid', phoneNumber: '2222222222@s.whatsapp.net', admin: 'admin' },
+    { id: '88003@lid', phoneNumber: '9195550003@s.whatsapp.net', admin: null }
+  ] };
+  const stat = (status) => async () => [{ status, jid: '88003@lid' }];
+  const lidMsg = (sock, text, quoted) => msg(sock, '111@g.us', '88002@lid', text, quoted);
+  {
+    const kick = require('../plugins/kick'), add = require('../plugins/add'), prom = require('../plugins/promote'), gi = require('../plugins/groupinfo');
+    sock = mkSock(lidMeta);
+    sock.user.lid = '88001:7@lid';
+    sock.groupParticipantsUpdate = stat('200');
+    const q = { from: '88003@lid', message: { conversation: 'x' } };
+
+    m = lidMsg(sock, '.kick', q);
+    ctx = mkCtx(sock, m, { command: 'kick', isAdmin: true, participants: lidMeta.participants });
+    await kick.execute(sock, m, ctx);
+    assert.strictEqual(sock.sent[0][1].text, '_Kicked @88003_', 'kick works in a LID group');
+    sock.groupParticipantsUpdate = stat('403');
+    sock.sent.length = 0;
+    ctx = mkCtx(sock, m, { command: 'kick', isAdmin: true, participants: lidMeta.participants });
+    await kick.execute(sock, m, ctx);
+    assert.strictEqual(sock.sent.length, 0);
+    assert.strictEqual(ctx.replies[0], '_Could not kick that user_');
+
+    const removed = [];
+    sock.groupParticipantsUpdate = async (c, j, a) => { removed.push(j[0]); return [{ status: '200' }]; };
+    m = lidMsg(sock, '.kick 9195');
+    await kick.execute(sock, m, mkCtx(sock, m, { command: 'kick', text: '9195', isAdmin: true, participants: lidMeta.participants }));
+    assert.deepStrictEqual(removed, ['88003@lid'], 'prefix kick matches the phone number of LID members');
+
+    sock.groupParticipantsUpdate = stat('403');
+    m = lidMsg(sock, '.add 919555000999');
+    ctx = mkCtx(sock, m, { command: 'add', text: '919555000999', isAdmin: true });
+    await add.execute(sock, m, ctx);
+    assert(/privacy/.test(ctx.replies[0]), ctx.replies[0]);
+    sock.groupParticipantsUpdate = stat('200');
+    ctx = mkCtx(sock, m, { command: 'add', text: '919555000999', isAdmin: true });
+    await add.execute(sock, m, ctx);
+    assert.strictEqual(ctx.replies[0], '_Added @919555000999_');
+
+    sock.sent.length = 0;
+    sock.groupParticipantsUpdate = stat('409');
+    m = lidMsg(sock, '.promote', q);
+    ctx = mkCtx(sock, m, { command: 'promote' });
+    await prom.execute(sock, m, ctx);
+    assert.strictEqual(ctx.replies[0], '_failed to promote user_');
+    assert.strictEqual(sock.sent.length, 0);
+
+    sock.groupUpdateSubject = async (c, t) => { sock.subject = t; };
+    m = lidMsg(sock, '.setgname New');
+    await gi.execute(sock, m, mkCtx(sock, m, { command: 'setgname', text: 'New' }));
+    assert.strictEqual(sock.subject, 'New', 'group admin may rename in a LID group');
+  }
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
