@@ -14,7 +14,6 @@ const blockedPatterns = [
   'pendingPreKey',
   'DeprecationWarning',
   'fs.Stats',
-  'node:',
   'WASignalGroup',
   'MAC Error',
   'Bad MAC',
@@ -26,7 +25,6 @@ const blockedPatterns = [
   'Decrypted message',
   'Command: ping',
   'Group: false',
-  'availabl',
   'Failed to decrypt',
   'decrypt message',
   'known session',
@@ -35,8 +33,6 @@ const blockedPatterns = [
   'favor of incoming',
   'session in favor',
   'open session in',
-  'Baileys',
-  'pino',
   'libsignal'
 ];
 

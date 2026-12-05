@@ -6,8 +6,8 @@ const path  = require('path');
 const axios = require('axios');
 const log   = require('./library/console');
 
-process.on('uncaughtException',  (e) => log.error('UncaughtException: '  + e.message));
-process.on('unhandledRejection', (e) => log.error('UnhandledRejection: ' + (e?.message || e)));
+process.on('uncaughtException',  (e) => log.error('UncaughtException: '  + (e?.stack || e)));
+process.on('unhandledRejection', (e) => log.error('UnhandledRejection: ' + (e?.stack || e)));
 
 try {
   const extDir = path.join(__dirname, 'database', 'external_plugins');
