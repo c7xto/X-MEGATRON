@@ -1,5 +1,7 @@
 'use strict';
 
+const checkAdmin = require('../library/isAdmin');
+
 module.exports = {
   command: ['kick'],
   category: 'group',
@@ -8,8 +10,10 @@ module.exports = {
   group: true,
 
   async execute(sock, m, context) {
-    const { reply, args, isOwner, isAdmin, isBotAdmin, participants } = context;
-    
+    const { reply, args, isOwner, isAdmin, participants } = context;
+
+    // live check: ctx.isBotAdmin compares phone numbers and is wrong in LID groups
+    const { isBotAdmin } = await checkAdmin(sock, m.chat, m.sender);
     if (!isBotAdmin) return reply('_Make me admin first_');
     if (!isOwner && !isAdmin) return reply('_Admin or owner only_');
 
@@ -36,7 +40,7 @@ module.exports = {
     // Kick by number prefix
     if (/^\d+$/.test(match)) {
       const users = participants.filter(member => 
-        member.id.startsWith(match) && !member.admin
+        (member.phoneNumber || member.id).startsWith(match) && !member.admin
       );
       
       if (users.length === 0) return reply(`_No members starting with ${match}_`);
@@ -68,7 +72,7 @@ module.exports = {
     if (!user) return reply('_Mention or reply to a user_\n_Usage: .kick @user_');
 
     const isTargetAdmin = participants.some(p => 
-      p.id === user && (p.admin === 'admin' || p.admin === 'superadmin')
+      [p.id, p.lid, p.phoneNumber].includes(user) && (p.admin === 'admin' || p.admin === 'superadmin')
     );
     
     if (isTargetAdmin && !isOwner) {
@@ -76,11 +80,14 @@ module.exports = {
     }
 
     const userNum = user.split('@')[0];
+    let status = '';
+    try {
+      status = String((await sock.groupParticipantsUpdate(m.chat, [user], 'remove'))?.[0]?.status || '200');
+    } catch (e) {}
+    if (status !== '200') return reply('_Could not kick that user_');
     await sock.sendMessage(m.chat, {
       text: `_Kicked @${userNum}_`,
       mentions: [user]
     });
-    
-    await sock.groupParticipantsUpdate(m.chat, [user], 'remove');
   }
 };
