@@ -66,11 +66,33 @@ const smsg = (sock, m) => {
     const qMsg  = ctx.quotedMessage;
     const qType = getContentType(qMsg);
 
+    const qSender = ctx.participant ? jidNormalizedUser(ctx.participant) : (m.isGroup ? '' : m.chat);
+    const qBody = (
+      qMsg.conversation ||
+      qMsg.extendedTextMessage?.text ||
+      qMsg[qType]?.caption ||
+      qMsg[qType]?.text ||
+      ''
+    ).trim();
+    const me = [sock.user?.id, sock.user?.lid].filter(Boolean).map(jidNormalizedUser);
+    const qFromMe = me.includes(qSender);
+
     m.quoted = {
       mtype:   qType,
       msg:     qMsg[qType],
       message: qMsg,
-      sender:  jidNormalizedUser(ctx.participant),
+      sender:  qSender,
+      id:      ctx.stanzaId,
+      fromMe:  qFromMe,
+      // key of the quoted message, in the shape sendMessage({ delete }) / ({ forward }) expect
+      key: {
+        remoteJid: m.chat,
+        id:        ctx.stanzaId,
+        fromMe:    qFromMe,
+        ...(m.isGroup && qSender ? { participant: qSender } : {})
+      },
+      body: qBody,
+      text: qBody,
 
       download: async () => {
         try {
@@ -83,6 +105,8 @@ const smsg = (sock, m) => {
       }
     };
   }
+
+  m.mentionedJid = ctx?.mentionedJid || [];
 
   // ── Download method for media messages ──
   if (m.msg?.url || m.msg?.directPath) {
