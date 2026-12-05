@@ -1,6 +1,3 @@
-const fs = require('fs');
-const path = require('path');
-
 module.exports = {
   command: ['reboot', 'reload'],
   owner: true,
@@ -19,27 +16,10 @@ module.exports = {
     }
 
     if (command === 'reload') {
-      const pluginDir = path.join(__dirname);
-      const files = fs.readdirSync(pluginDir).filter(f => f.endsWith('.js'));
-
-      let success = 0;
-      let failed = [];
-
-      for (const file of files) {
-        const filePath = path.join(pluginDir, file);
-        try {
-          delete require.cache[require.resolve(filePath)];
-          require(filePath);
-          success++;
-        } catch {
-          failed.push(file);
-        }
-      }
-
-      let txt = `_✅ Reloaded ${success}/${files.length} plugin(s)_`;
-      if (failed.length) txt += `\n_❌ Failed: ${failed.join(', ')}_`;
-
-      return m.reply(txt);
+      // the loader owns the command map; re-requiring files alone changes nothing
+      const loader = global.pluginLoader;
+      loader.reload();
+      return m.reply(`_✅ Reloaded ${loader.plugins.length} plugin(s), ${loader.map.size} command(s)_`);
     }
   },
 };

@@ -52,6 +52,19 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   assert.strictEqual(sock.sent[2][1].forward.key.id, 'QID', 'reply-forward passes a message with a key');
   assert.strictEqual(sock.sent[2][1].mentions.length, 3);
 
+  // system .reload goes through the loader, so the command map is rebuilt
+  const system = require('../plugins/system');
+  let reloads = 0;
+  global.pluginLoader = { plugins: [1, 2], map: new Map([['a', 1], ['b', 1], ['c', 1]]), reload() { reloads++; } };
+  sock = mkSock(meta);
+  m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.reload');
+  const sent = [];
+  m.reply = async (t) => { sent.push(t); };
+  await system.execute(sock, m, mkCtx(sock, m, { command: 'reload', isOwner: true }));
+  assert.strictEqual(reloads, 1);
+  assert(/2 plugin\(s\), 3 command\(s\)/.test(sent[0]), sent[0]);
+  delete global.pluginLoader;
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
