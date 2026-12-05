@@ -4,7 +4,7 @@ const fsp = require("fs/promises")
 const path = require("path")
 const fileType = require("file-type")
 
-const BASE_DIR = "./temp/pdf"
+const BASE_DIR = path.join(__dirname, "..", "temp", "pdf")
 
 // ensure base dir
 if (!fs.existsSync(BASE_DIR)) fs.mkdirSync(BASE_DIR, { recursive: true })
@@ -70,6 +70,7 @@ module.exports = {
 
       const files = (await fsp.readdir(userDir))
         .filter(f => f.startsWith("img_"))
+        .sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4))) // img_2 before img_10: keep the order they were added
         .map(f => path.join(userDir, f))
 
       if (!files.length) return reply(`_No images added_`)
@@ -81,19 +82,24 @@ module.exports = {
         stream.pipe(write)
 
         write.on("finish", async () => {
-          await sock.sendMessage(
-            m.chat,
-            {
-              document: fs.readFileSync(outputPath),
-              mimetype: "application/pdf",
-              fileName
-            },
-            { quoted: m }
-          )
+          try {
+            await sock.sendMessage(
+              m.chat,
+              {
+                document: fs.readFileSync(outputPath),
+                mimetype: "application/pdf",
+                fileName
+              },
+              { quoted: m }
+            )
 
-          // CLEAN USER FOLDER
-          const all = await fsp.readdir(userDir)
-          await Promise.all(all.map(f => fsp.unlink(path.join(userDir, f))))
+            // CLEAN USER FOLDER
+            const all = await fsp.readdir(userDir)
+            await Promise.all(all.map(f => fsp.unlink(path.join(userDir, f))))
+          } catch (e) {
+            console.error("pdf send error:", e.stack || e)
+            reply(`_PDF conversion failed_`)
+          }
         })
 
         write.on("error", async () => {
