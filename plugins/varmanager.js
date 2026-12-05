@@ -15,6 +15,9 @@ const readEnv = () => {
   return env
 }
 
+const SECRET = /TOKEN|KEY|SECRET|PASS|URI|SESSION/i
+const show = (k, v) => (SECRET.test(k) ? "[hidden]" : v)
+
 const writeEnv = env => {
   const content = Object.entries(env)
     .map(([k, v]) => `${k}=${v}`)
@@ -40,6 +43,8 @@ module.exports = {
         return reply("_Usage:_\n_setvar KEY=VALUE_")
       }
 
+      if (/[\r\n]/.test(text)) return reply("_Invalid format_\n_no line breaks allowed_")
+
       const [key, ...val] = text.split("=")
       const value = val.join("=")
 
@@ -51,7 +56,7 @@ module.exports = {
       writeEnv(env)
 
       return reply(
-        `_Variable saved_\n\n_${key.trim()}=${value.trim()}_\n\n_reboot required_`
+        `_Variable saved_\n\n_${key.trim()}=${show(key.trim(), value.trim())}_\n\n_reboot required_`
       )
     }
 
@@ -75,14 +80,14 @@ module.exports = {
     if (command === "listvar") {
       if (text) {
         if (!(text in env)) return reply("_Variable not found_")
-        return reply(`_${text}=${env[text]}_`)
+        return reply(`_${text}=${show(text, env[text])}_`)
       }
 
       const keys = Object.keys(env)
       if (!keys.length) return reply("_No variables found_")
 
       return reply(
-        keys.map(k => `_${k}=${env[k]}_`).join("\n")
+        keys.map(k => `_${k}=${show(k, env[k])}_`).join("\n")
       )
     }
 
