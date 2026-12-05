@@ -5,6 +5,7 @@
 
 # Session files
 session/
+sessions/
 *.session
 *.session.json
 library/session.json
@@ -31,7 +32,6 @@ logs/
 
 # Node modules
 node_modules/
-package-lock.json
 yarn.lock
 
 # System files
