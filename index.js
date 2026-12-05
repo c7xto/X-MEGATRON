@@ -221,13 +221,6 @@ const start = async () => {
     if (connection === 'open') {
       log.success(`Connected as +${sock.user?.id?.split(':')[0]}`);
       try {
-        const upd = require('./plugins/updater');
-        if (upd.init) {
-          const owners = (process.env.OWNER || '').split(',').map(v => v.trim()).filter(Boolean);
-          if (owners.length) upd.init(sock, owners);
-        }
-      } catch (_) {}
-      try {
         const sp = path.join(__dirname, 'plugins', 'startup.js');
         if (fs.existsSync(sp)) require('./plugins/startup').execute(sock);
       } catch (_) {}
