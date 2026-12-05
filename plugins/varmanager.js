@@ -64,7 +64,7 @@ module.exports = {
     if (command === "delvar") {
       if (!text) return reply("_Usage:_\n_delvar KEY_")
 
-      if (!(text in env)) {
+      if (!Object.hasOwn(env, text)) {
         return reply("_Variable not found_")
       }
 
@@ -79,7 +79,7 @@ module.exports = {
     /* ───── LISTVAR ───── */
     if (command === "listvar") {
       if (text) {
-        if (!(text in env)) return reply("_Variable not found_")
+        if (!Object.hasOwn(env, text)) return reply("_Variable not found_")
         return reply(`_${text}=${show(text, env[text])}_`)
       }
 
