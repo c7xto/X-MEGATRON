@@ -3,6 +3,9 @@ const fs = require('fs');
 const { exec } = require('child_process');
 const path = require('path');
 
+// same bundled binary the other plugins use; falls back to a system ffmpeg
+const FFMPEG = require('ffmpeg-static') || 'ffmpeg';
+
 const getRandom = (ext) => {
   return path.join(__dirname, '..', 'temp', `${Date.now()}${ext}`);
 };
@@ -39,7 +42,7 @@ module.exports = {
 
         fs.writeFileSync(inputPath, media);
 
-        exec(`ffmpeg -i "${inputPath}" "${outputPath}"`, async (err) => {
+        exec(`"${FFMPEG}" -i "${inputPath}" "${outputPath}"`, async (err) => {
           try {
             if (err) {
               fs.unlinkSync(inputPath);
@@ -82,9 +85,9 @@ module.exports = {
 
         fs.writeFileSync(inputPath, media);
 
-        exec(`ffmpeg -i "${inputPath}" -c:v copy "${outputPath}"`, async (err) => {
+        exec(`"${FFMPEG}" -i "${inputPath}" -c:v copy "${outputPath}"`, async (err) => {
           if (err) {
-            exec(`ffmpeg -i "${inputPath}" -c:v libx264 -preset ultrafast "${outputPath}"`, async (err2) => {
+            exec(`"${FFMPEG}" -i "${inputPath}" -c:v libx264 -preset ultrafast "${outputPath}"`, async (err2) => {
               try {
                 if (err2) {
                   fs.unlinkSync(inputPath);
