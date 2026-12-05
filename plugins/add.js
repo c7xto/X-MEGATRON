@@ -1,5 +1,7 @@
 'use strict';
 
+const checkAdmin = require('../library/isAdmin');
+
 module.exports = {
   command: ['add'],
   category: 'group',
@@ -8,8 +10,10 @@ module.exports = {
   group: true,
 
   async execute(sock, m, context) {
-    const { reply, args, isOwner, isAdmin, isBotAdmin } = context;
-    
+    const { reply, args, isOwner, isAdmin } = context;
+
+    // live check: ctx.isBotAdmin compares phone numbers and is wrong in LID groups
+    const { isBotAdmin } = await checkAdmin(sock, m.chat, m.sender);
     if (!isBotAdmin) return reply('_Make me admin first_');
     if (!isOwner && !isAdmin) return reply('_Admin or owner only_');
 
@@ -36,7 +40,10 @@ module.exports = {
     }
     
     try {
-      await sock.groupParticipantsUpdate(m.chat, [number], 'add');
+      // groupParticipantsUpdate does not throw on a refused add, it returns a status per number
+      const status = String((await sock.groupParticipantsUpdate(m.chat, [number], 'add'))?.[0]?.status || '200');
+      if (status === '403') return reply('_Cannot add number. User may have privacy settings enabled._');
+      if (status !== '200') return reply(`_Failed to add (status ${status})_`);
       const num = number.split('@')[0];
       await reply(`_Added @${num}_`);
     } catch (error) {
