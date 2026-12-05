@@ -31,6 +31,15 @@ function save(data) {
   return false;
 }
 
+// true when the text is "<prefix><known command>", i.e. a message the bot will answer
+const prefixes = (process.env.LIST_PREFIX || process.env.PREFIX || '.').split(',').map(p => p.trim());
+function isCommand(body) {
+  const pre = prefixes.find(p => p && body.startsWith(p));
+  if (!pre) return false;
+  const cmd = body.slice(pre.length).trim().split(/\s+/)[0]?.toLowerCase();
+  return !!global.pluginLoader?.map.has(cmd);
+}
+
 const EMOJIS = ['👍', '👌', '❤️', '🔥', '✨', '💯', '✅', '⭐', '🎉', '👏'];
 
 module.exports = {
@@ -82,6 +91,17 @@ module.exports = {
     return reply('_Use: on | off | bot | all_');
   },
   
+  // autoReveal runs for every incoming message: react to commands ('bot') or to everything ('all')
+  autoReveal(sock, m) {
+    if (!m.key) return;
+    const db = load();
+    if (!db.enabled) return;
+    if (db.mode === 'bot' ? !isCommand(m.body || '') : m.fromMe) return;
+
+    const emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+    sock.sendMessage(m.chat, { react: { text: emoji, key: m.key } }).catch(() => {});
+  },
+
   load,
   save,
   EMOJIS

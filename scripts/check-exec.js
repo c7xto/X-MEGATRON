@@ -65,6 +65,50 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   assert(/2 plugin\(s\), 3 command\(s\)/.test(sent[0]), sent[0]);
   delete global.pluginLoader;
 
+  // autotyping / autoreact: hooked on autoReveal, act on commands only
+  const fs = require('fs'), path = require('path');
+  const db = path.join(__dirname, '..', 'database');
+  const files = ['autotyping.json', 'autoreact.json'].map(f => path.join(db, f));
+  const saved = files.map(f => fs.existsSync(f) ? fs.readFileSync(f) : null);
+  try {
+    fs.mkdirSync(db, { recursive: true });
+    global.pluginLoader = { map: new Map([['ping', 1]]) };
+    const react = require('../plugins/autoreact');
+    const typing = require('../plugins/autotyping');
+    assert.strictEqual(typing.handleText, undefined);
+    const plain = (body, fromMe = false) => ({ chat: '1@g.us', body, fromMe, key: { id: 'K', fromMe } });
+
+    fs.writeFileSync(files[1], JSON.stringify({ enabled: true, mode: 'bot' }));
+    sock = mkSock(meta);
+    react.autoReveal(sock, plain('hello there'));
+    react.autoReveal(sock, plain('.nosuchcmd'));
+    assert.strictEqual(sock.sent.length, 0, 'bot mode ignores chatter and unknown commands');
+    react.autoReveal(sock, plain('.ping'));
+    assert.strictEqual(sock.sent.length, 1);
+    assert(react.EMOJIS.includes(sock.sent[0][1].react.text));
+    fs.writeFileSync(files[1], JSON.stringify({ enabled: true, mode: 'all' }));
+    react.autoReveal(sock, plain('hello there'));
+    react.autoReveal(sock, plain('hello there', true));
+    assert.strictEqual(sock.sent.length, 2, 'all mode reacts to others, not to itself');
+    fs.writeFileSync(files[1], JSON.stringify({ enabled: false, mode: 'all' }));
+    react.autoReveal(sock, plain('hello'));
+    assert.strictEqual(sock.sent.length, 2, 'disabled');
+
+    fs.writeFileSync(files[0], JSON.stringify({ enabled: true }));
+    sock.presence = [];
+    sock.presenceSubscribe = async () => {};
+    sock.sendPresenceUpdate = async (t) => { sock.presence.push(t); };
+    typing.autoReveal(sock, plain('hello there'));
+    typing.autoReveal(sock, plain('.nosuchcmd'));
+    assert.strictEqual(sock.presence.length, 0, 'no typing for chatter');
+    typing.autoReveal(sock, plain('.ping'));
+    await new Promise(r => setTimeout(r, 50));
+    assert.strictEqual(sock.presence[0], 'available', 'typing starts for a command');
+  } finally {
+    files.forEach((f, i) => saved[i] ? fs.writeFileSync(f, saved[i]) : fs.rmSync(f, { force: true }));
+    delete global.pluginLoader;
+  }
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
