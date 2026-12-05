@@ -293,10 +293,8 @@ module.exports = async (sock, m) => {
         ctx.command = cmd;
         ctx.args    = parts.slice(1);
         ctx.text    = parts.slice(1).join(' ');
-        // Call plugin directly — bypass owner/admin checks for bonded stickers
-        const plugin = loader.map.get(cmd);
-        if (plugin?.execute) return plugin.execute(sock, m, ctx);
-        return;
+        // Same disabled/owner/admin/group checks as a typed command
+        return loader.exec(cmd, sock, m, ctx);
       }
     }
     return;
