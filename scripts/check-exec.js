@@ -287,6 +287,24 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
     } finally { axios.get = realGet; server.close(); }
   }
 
+  // oversize media is refused before anything is downloaded
+  {
+    const MB = 1024 * 1024;
+    const big = (n, type = 'videoMessage') => ({ from: '2222222222@s.whatsapp.net', message: { [type]: { fileLength: n * MB } } });
+    const run = async (plugin, command, quoted) => {
+      sock = mkSock(meta);
+      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.' + command, quoted);
+      ctx = mkCtx(sock, m, { command });
+      await require('../plugins/' + plugin).execute(sock, m, ctx);
+      return ctx.replies;
+    };
+    assert.deepStrictEqual(await run('url', 'url', big(80)), ['_file too large (max 50 MB)_']);
+    assert.deepStrictEqual(await run('mp3', 'mp3', big(80)), ['_file too large (max 50 MB)_']);
+    assert.deepStrictEqual(await run('identify', 'identify', big(20, 'audioMessage')), ['_media too large (max 16 MB)_']);
+    assert.deepStrictEqual(await run('sticker', 's', big(20)), ['_video too large for a sticker_']);
+    assert.notStrictEqual((await run('url', 'url', big(5)))[0], '_file too large (max 50 MB)_', 'small file passes the cap');
+  }
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

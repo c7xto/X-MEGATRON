@@ -62,6 +62,7 @@ module.exports = {
         const res = await axios.get(apiFn(bratText), {
           responseType: 'arraybuffer',
           timeout: 15000,
+          maxContentLength: 5 * 1024 * 1024,
         });
         const buf = Buffer.from(res.data);
         const sticker = await toSticker(buf);

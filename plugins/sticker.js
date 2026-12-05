@@ -14,6 +14,7 @@ const path        = require('path');
 const ffmpeg      = require('fluent-ffmpeg');
 const ffmpegPath  = require('ffmpeg-static');
 const config      = require('../config');
+const { mediaSize, INLINE_MAX } = require('../library/mediaLimit');
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
@@ -196,6 +197,8 @@ module.exports = {
     if (!mtype.includes('image') && !mtype.includes('video') && mtype !== 'stickerMessage')
       return reply('_reply to an image or video_');
 
+    if (mtype.includes('video') && mediaSize(m.quoted.msg) > INLINE_MAX) return reply('_video too large for a sticker_');
+
     await sock.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => {});
 
     try {
@@ -222,9 +225,9 @@ module.exports = {
       await sock.sendMessage(m.chat, { react: { text: '✅', key: m.key } }).catch(() => {});
 
     } catch (err) {
-      console.error('sticker error:', err.message);
+      console.error('sticker error:', err.stack || err); // ffmpeg's message holds its whole stderr: keep it out of the chat
       await sock.sendMessage(m.chat, { react: { text: '❌', key: m.key } }).catch(() => {});
-      return reply(`_failed: ${err.message}_`);
+      return reply('_failed to create sticker_');
     }
   }
 };
