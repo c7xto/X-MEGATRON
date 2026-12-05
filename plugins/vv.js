@@ -44,11 +44,9 @@ module.exports = {
     try {
       const msg = q[media]
       const stream = await downloadContentFromMessage(msg, media.replace("Message", ""))
-      let buffer = Buffer.from([])
-
-      for await (const chunk of stream) {
-        buffer = Buffer.concat([buffer, chunk])
-      }
+      const chunks = []
+      for await (const chunk of stream) chunks.push(chunk)
+      const buffer = Buffer.concat(chunks)
 
       if (media === "imageMessage")
         return await sock.sendMessage(target, { image: buffer }, { quoted: m })

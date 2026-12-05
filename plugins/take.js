@@ -44,11 +44,9 @@ const downloadMedia = async (message, type) => {
       return null;
     }
     
-    let buffer = Buffer.alloc(0);
-    for await (const chunk of stream) {
-      buffer = Buffer.concat([buffer, chunk]);
-    }
-    return buffer;
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    return Buffer.concat(chunks);
   } catch (err) {
     console.error('Download error:', err);
     return null;

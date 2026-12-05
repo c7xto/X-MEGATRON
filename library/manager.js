@@ -98,9 +98,9 @@ const smsg = (sock, m) => {
         try {
           const msg    = qMsg[qType];
           const stream = await downloadContentFromMessage(msg, qType.replace('Message', ''));
-          let buffer   = Buffer.from([]);
-          for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]);
-          return buffer;
+          const chunks = [];
+          for await (const chunk of stream) chunks.push(chunk);
+          return Buffer.concat(chunks);
         } catch { return null; }
       }
     };
@@ -113,9 +113,9 @@ const smsg = (sock, m) => {
     m.download = async () => {
       try {
         const stream = await downloadContentFromMessage(m.msg, m.mtype.replace('Message', ''));
-        let buffer   = Buffer.from([]);
-        for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]);
-        return buffer;
+        const chunks = [];
+        for await (const chunk of stream) chunks.push(chunk);
+        return Buffer.concat(chunks);
       } catch { return null; }
     };
   }

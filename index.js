@@ -115,7 +115,7 @@ const loadGroupEventsDB = () => {
   return {};
 };
 
-let currentSock = null, reconnectTimer = null, retryMs = 5000, announced = false;
+let currentSock = null, reconnectTimer = null, stableTimer = null, retryMs = 5000, announced = false;
 const MAX_RETRY_MS = 5 * 60 * 1000;
 
 const scheduleReconnect = (why) => {
@@ -238,7 +238,9 @@ const start = async () => {
   sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
     if (sock !== currentSock) return;
     if (connection === 'open') {
-      retryMs = 5000;
+      // Reset backoff only after a minute online: two copies on one session (440) must not kick each other every 5 s.
+      clearTimeout(stableTimer);
+      stableTimer = setTimeout(() => { retryMs = 5000; }, 60000);
       log.success(`Connected as +${sock.user?.id?.split(':')[0]}`);
       if (!announced) {
         announced = true;
@@ -249,6 +251,7 @@ const start = async () => {
       }
     }
     if (connection === 'close') {
+      clearTimeout(stableTimer);
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
         log.error('Logged out — deleting stale session, get a new SESSION_ID');
