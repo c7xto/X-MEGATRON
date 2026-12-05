@@ -171,8 +171,7 @@ const start = async () => {
       for (const call of calls) {
         if (call.status !== 'offer') continue;
         const wl  = (db.__global.callWhitelist || '').split(',').filter(Boolean);
-        const num = call.from?.split('@')[0] || '';
-        if (wl.some(n => num.endsWith(n.replace(/\D/g, '').slice(-10)))) continue;
+        if (require('./main').isSudo(call.from, wl, call.callerPn)) continue; // exact number match, LID via callerPn
         try { if (typeof sock.rejectCall === 'function') await sock.rejectCall(call.id, call.from).catch(() => {}); } catch (_) {}
         if (!antiCallNotified.has(call.from)) {
           antiCallNotified.add(call.from);
