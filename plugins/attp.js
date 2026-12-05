@@ -9,6 +9,7 @@
 
 const { spawn } = require('child_process');
 const fs        = require('fs');
+const FFMPEG    = require('ffmpeg-static') || 'ffmpeg'; // bundled binary, system ffmpeg as fallback
 const { writeExifVid } = require('../library/exif');
 
 // ── Font path (Linux server / Windows fallback) ───────────────────────
@@ -58,7 +59,7 @@ function renderBlinkingMp4(text) {
       'pipe:1'
     ];
 
-    const ff     = spawn('ffmpeg', args);
+    const ff     = spawn(FFMPEG, args);
     const chunks = [];
     const errs   = [];
 
