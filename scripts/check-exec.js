@@ -215,6 +215,43 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
     }
   }
 
+  // media.js: link taken from args or the replied text; big files go as document / link (axios stubbed, no network)
+  {
+    const axios = require('axios');
+    const realGet = axios.get, realHead = axios.head;
+    const MB = 1024 * 1024;
+    const lens = { 'http://cdn/small.mp4': 2 * MB, 'http://cdn/mid.mp4': 30 * MB, 'http://cdn/big.mp4': 80 * MB };
+    let apiUrl;
+    axios.head = async (u) => ({ headers: { 'content-length': String(lens[u] || '') } });
+    axios.get = async (u, o) => {
+      apiUrl = o.params.url;
+      return { data: u.endsWith('/insta') ? { success: true, caption: 'c', media: [{ type: 'video', url: 'http://cdn/small.mp4' }, { type: 'video', url: 'http://cdn/mid.mp4' }] }
+        : { success: true, videos: { hd: { url: 'http://cdn/big.mp4' } } } };
+    };
+    try {
+      const media = require('../plugins/media');
+      sock = mkSock(meta);
+      sock.sendMessage = async (j, c) => { sock.sent.push(c); return {}; };
+      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.insta', { from: '2222222222@s.whatsapp.net', message: { conversation: 'look https://instagram.com/p/abc/ nice' } });
+      ctx = mkCtx(sock, m, { command: 'insta' });
+      await media.execute(sock, m, ctx);
+      assert.strictEqual(apiUrl, 'https://instagram.com/p/abc/', 'url taken from the replied text');
+      const out = sock.sent.filter(c => !c.react);
+      assert(out[0].video && out[0].caption === 'c', 'small video inline with caption');
+      assert(out[1].document && !out[1].video, '30 MB goes as a document');
+
+      sock.sent.length = 0;
+      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.fb https://fb.watch/x');
+      await media.execute(sock, m, mkCtx(sock, m, { command: 'fb', text: 'https://fb.watch/x', args: ['https://fb.watch/x'] }));
+      assert(/open the link/.test(sock.sent.find(c => c.text).text), '80 MB is replied as a link');
+
+      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.insta nonsense');
+      ctx = mkCtx(sock, m, { command: 'insta', text: 'nonsense', args: ['nonsense'] });
+      await media.execute(sock, m, ctx);
+      assert(/usage/.test(ctx.replies[0]), 'no link -> usage');
+    } finally { axios.get = realGet; axios.head = realHead; }
+  }
+
   console.log('check-exec: ok');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
