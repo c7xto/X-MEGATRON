@@ -2,7 +2,7 @@
  * autotyping.js — plugins/autotyping.js
  * Command: .autotyping on/off
  * Shows typing indicator before every bot response when enabled.
- * Owner only. Wired via handleText hook — fires before every reply.
+ * Owner only. Wired via the loader's autoReveal hook — fires for bot commands only.
  */
 
 'use strict';
@@ -25,6 +25,15 @@ function saveConfig(data) {
     fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
     fs.writeFileSync(CONFIG_FILE, JSON.stringify(data, null, 2));
   } catch (_) {}
+}
+
+// true when the text is "<prefix><known command>", i.e. a message the bot will answer
+const prefixes = (process.env.LIST_PREFIX || process.env.PREFIX || '.').split(',').map(p => p.trim());
+function isCommand(body) {
+  const pre = prefixes.find(p => p && body.startsWith(p));
+  if (!pre) return false;
+  const cmd = body.slice(pre.length).trim().split(/\s+/)[0]?.toLowerCase();
+  return !!global.pluginLoader?.map.has(cmd);
 }
 
 // ── Typing indicator ──────────────────────────────────────────────────
@@ -51,17 +60,13 @@ module.exports = {
   usage:    '.autotyping on | off',
   owner:    true,
 
-  // handleText fires on every incoming message — used to trigger typing
-  async handleText(sock, m, ctx) {
-    const cfg = loadConfig();
-    if (!cfg.enabled) return;
+  // autoReveal runs for every incoming message (handleText only sees non-command
+  // chatter); show typing only for messages the bot will answer
+  autoReveal(sock, m) {
+    if (m.fromMe || !m.body || !isCommand(m.body)) return;
+    if (!loadConfig().enabled) return;
 
-    // Only show typing for messages that would trigger a bot reply
-    // (prefix messages or chatbot triggers — not system/empty)
-    if (!m.body || !m.body.trim()) return;
-    if (m.fromMe) return;
-
-    await showTyping(sock, m.chat, m.body.length);
+    showTyping(sock, m.chat, m.body.length);
   },
 
   async execute(sock, m, ctx) {
