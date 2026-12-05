@@ -11,7 +11,7 @@ ffmpeg.setFfmpegPath(ffmpegPath)
 
 /** Download one URL → buffer */
 async function fetchBuffer(url) {
-  const res = await fetch(url)
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
   if (!res.ok) throw new Error(`TTS fetch failed: ${res.status}`)
   return Buffer.from(await res.arrayBuffer())
 }
@@ -67,10 +67,10 @@ module.exports = {
   owner:    false,
 
   async execute(sock, m, context) {
-    const { text, quoted, reply } = context
+    const { text, reply } = context
 
     let input = text
-    if (!input && quoted?.text) input = quoted.text
+    if (!input && m.quoted?.text) input = m.quoted.text
 
     if (!input) {
       return reply(
@@ -118,6 +118,7 @@ module.exports = {
       })
 
       if (!urls?.length) throw new Error('No TTS URLs returned')
+      if (urls.length > 20) return reply('_text too long for tts_')
 
       // ── Download each chunk ────────────────────────────────────────
       for (let i = 0; i < urls.length; i++) {
