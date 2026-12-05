@@ -7,21 +7,24 @@ const EXT_PLUGIN_DIR = path.join(__dirname, "..", "database", "external_plugins"
 const DB_DIR = path.join(__dirname, "..", "database");
 const SETTINGS_FILE = path.join(DB_DIR, "settings.json");
 
-let settings = {
+const DEFAULT_SETTINGS = {
   botName: "𐍇 - 𐌼𐌴𐌾𐌰𐍄𐍂𐍈𐍀",
   menuImage: "https://files.catbox.moe/a6pqf1.jpg",
   owner: "COD-LUCAS"
 };
 
 try {
-  if (fs.existsSync(SETTINGS_FILE)) {
-    const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
-    settings = { ...settings, ...saved };
-  } else {
+  if (!fs.existsSync(SETTINGS_FILE)) {
     if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2));
   }
 } catch (e) {}
+
+// read per call so .setbotname / .setowner show up without a restart
+const loadSettings = () => {
+  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) }; }
+  catch (e) { return DEFAULT_SETTINGS; }
+};
 
 function formatBytes(bytes) {
   const gb = (bytes / (1024 ** 3)).toFixed(2);
@@ -39,47 +42,18 @@ function formatUptime(seconds) {
   return `${s}s`;
 }
 
+// Built from the plugins the loader already holds (no re-require, so no top-level code re-runs)
 function buildMenuCache() {
   const categories = {};
-  const pluginDirs = [PLUGIN_DIR, EXT_PLUGIN_DIR];
-
-  for (const dir of pluginDirs) {
-    if (!fs.existsSync(dir)) continue;
-    const files = fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "menu.js");
-
-    for (const file of files) {
-      try {
-        delete require.cache[require.resolve(path.join(dir, file))];
-        const plugin = require(path.join(dir, file));
-        if (!plugin?.command) continue;
-        const category = (plugin.category || "basic").toUpperCase();
-        if (!categories[category]) categories[category] = [];
-        const cmds = Array.isArray(plugin.command) ? plugin.command : [plugin.command];
-        cmds.forEach(cmd => categories[category].push(cmd));
-      } catch (e) {}
-    }
+  for (const plugin of global.pluginLoader?.plugins || []) {
+    if (!plugin.command || plugin === module.exports) continue;
+    const category = (plugin.category || "basic").toUpperCase();
+    if (!categories[category]) categories[category] = [];
+    const cmds = Array.isArray(plugin.command) ? plugin.command : [plugin.command];
+    cmds.forEach(cmd => categories[category].push(cmd));
   }
   return categories;
 }
-
-const getTotalCommands = () => {
-  let count = 0;
-  const pluginDirs = [PLUGIN_DIR, EXT_PLUGIN_DIR];
-  for (const dir of pluginDirs) {
-    if (!fs.existsSync(dir)) continue;
-    const files = fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "menu.js");
-    for (const file of files) {
-      try {
-        const plugin = require(path.join(dir, file));
-        if (plugin?.command) {
-          const cmds = Array.isArray(plugin.command) ? plugin.command : [plugin.command];
-          count += cmds.length;
-        }
-      } catch (e) {}
-    }
-  }
-  return count;
-};
 
 module.exports = {
   command: ["menu", "help"],
@@ -91,12 +65,14 @@ module.exports = {
       const mode = (process.env.MODE || "public").toUpperCase();
       const userName = m.pushName ? m.pushName.replace(/[\r\n]+/gm, "") : m.sender.split('@')[0];
 
+      const settings  = loadSettings();
       const botName   = settings.botName;
       const owner     = settings.owner;
       const uptime    = formatUptime(process.uptime());
       const server    = os.platform().toUpperCase();
       const freeMem   = formatBytes(os.freemem());
-      const totalCmds = getTotalCommands();
+      const CACHED_MENU = buildMenuCache();
+      const totalCmds = Object.values(CACHED_MENU).reduce((n, cmds) => n + cmds.length, 0);
 
       const totalPlugins = (() => {
         let count = 0;
@@ -138,8 +114,6 @@ module.exports = {
       text += `\`\`\`\n\n`;
 
       // ── Categories ────────────────────────────────────────────────
-      const CACHED_MENU = buildMenuCache();
-
       for (const cat of Object.keys(CACHED_MENU).sort()) {
         const cmds = CACHED_MENU[cat];
         text += `*[ ${cat} ]*\n`;

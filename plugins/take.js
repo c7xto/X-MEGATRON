@@ -25,7 +25,10 @@ const cleanOldFiles = () => {
   } catch (_) {}
 };
 
-setInterval(cleanOldFiles, 30000);
+// the loader re-runs this file on every reload: keep one timer, and don't hold the process open
+clearInterval(global.__takeCleanTimer);
+global.__takeCleanTimer = setInterval(cleanOldFiles, 30000);
+global.__takeCleanTimer.unref();
 
 // Download media from message
 const downloadMedia = async (message, type) => {
