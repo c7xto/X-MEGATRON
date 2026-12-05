@@ -1,6 +1,8 @@
 'use strict';
 
 const axios = require('axios');
+const fs    = require('fs');
+const { sendMode, fetchToTemp } = require('../library/mediaLimit');
 
 // Per-sender pending search state (in-memory)
 const pendingSpotify = {};
@@ -57,10 +59,11 @@ module.exports = {
 
       // Store pending — key by chat+sender so it works in both PM and group
       const stateKey = `${m.chat}::${m.sender}`;
+      clearTimeout(pendingSpotify[stateKey]?.timer); // an older search must not expire this one
       pendingSpotify[stateKey] = { key: waitMsg.key, results };
 
       // Auto-clear after 2 minutes
-      setTimeout(() => { delete pendingSpotify[stateKey]; }, 2 * 60 * 1000);
+      pendingSpotify[stateKey].timer = setTimeout(() => { delete pendingSpotify[stateKey]; }, 2 * 60 * 1000);
 
     } catch (e) {
       console.error('Spotify search error:', e.message);
@@ -83,6 +86,7 @@ module.exports = {
     if (body !== String(num)) return;
 
     const track = state.results[num - 1];
+    clearTimeout(state.timer);
     delete pendingSpotify[stateKey];
 
     await downloadTrack(sock, m, track.spotifyUrl, state.key, track.trackName, track.artist);
@@ -119,21 +123,27 @@ async function downloadTrack(sock, m, url, existingKey, trackName, artist) {
 
     await editMsg(sock, m.chat, msgKey, `_downloading: ${title} - ${dlArtist}_`);
 
-    const audio = await axios.get(dl.download_link, {
-      responseType: 'arraybuffer',
-      timeout: 60000
-    });
+    // stream to a temp file (capped) instead of holding the whole mp3 in memory
+    let file;
+    try {
+      file = await fetchToTemp(dl.download_link, 'mp3', { timeout: 90000 });
+    } catch (e) {
+      if (e.code !== 'TOOBIG') throw e;
+      return await editMsg(sock, m.chat, msgKey, `_too large to send here:_ ${dl.download_link}`);
+    }
 
-    await sock.sendMessage(
-      m.chat,
-      {
-        audio:    Buffer.from(audio.data),
-        mimetype: 'audio/mpeg',
-        fileName: `${title} - ${dlArtist}.mp3`,
-        ptt:      false
-      },
-      { quoted: m }
-    );
+    try {
+      const fileName = `${title} - ${dlArtist}.mp3`;
+      await sock.sendMessage(
+        m.chat,
+        sendMode(file.size) === 'inline'
+          ? { audio: { url: file.path }, mimetype: 'audio/mpeg', fileName, ptt: false }
+          : { document: { url: file.path }, mimetype: 'audio/mpeg', fileName },
+        { quoted: m }
+      );
+    } finally {
+      try { fs.unlinkSync(file.path); } catch (_) {}
+    }
 
     await editMsg(sock, m.chat, msgKey, `_✅ ${title} - ${dlArtist}_`);
 

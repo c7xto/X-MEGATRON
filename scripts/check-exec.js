@@ -111,6 +111,7 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
 
   // menu: built from the loader's plugins, no re-require (take.js timer is not re-created per call)
   require('../main'); // builds global.pluginLoader from plugins/
+  const axiosGet = require('axios').get;
   require('axios').get = async () => { throw new Error('offline'); }; // menu image falls back to a url
   const menu = require('../plugins/menu');
   const takeBefore = require('../plugins/take');
@@ -126,6 +127,7 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   assert.strictEqual(global.__takeCleanTimer, timerBefore, 'take.js timer not re-created');
   const cmdCount = Number(/COMMANDS : (\d+)/.exec(caption)[1]);
   assert(cmdCount > 50, 'command count ' + cmdCount);
+  require('axios').get = axiosGet;
   delete global.pluginLoader;
 
   // LID group: bot is "admin" only via its phone number on a LID participant; refused kicks/adds/promotes are not reported as success
@@ -250,6 +252,39 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
       await media.execute(sock, m, ctx);
       assert(/usage/.test(ctx.replies[0]), 'no link -> usage');
     } finally { axios.get = realGet; axios.head = realHead; }
+  }
+
+  // spotify: mp3 is streamed to a temp file with a cap (stub API + loopback file server, no external hosts)
+  {
+    const http = require('http'), fs = require('fs');
+    const axios = require('axios');
+    const MB = 1024 * 1024;
+    const files = { '/small': 2 * MB, '/mid': 20 * MB, '/huge': 60 * MB };
+    const server = http.createServer((req, res) => { res.writeHead(200, { 'content-length': files[req.url] }); res.end(Buffer.alloc(files[req.url])); });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const realGet = axios.get;
+    let link;
+    axios.get = (u, o) => u.includes('oggyapi') ? Promise.resolve({ data: { status: true, download_link: link, title: 'T', artist: 'A' } }) : realGet(u, o);
+    try {
+      const spotify = require('../plugins/spotify');
+      for (const [path, kind] of [['/small', 'audio'], ['/mid', 'document'], ['/huge', 'text']]) {
+        link = base + path;
+        sock = mkSock(meta);
+        let seen = null;
+        sock.sendMessage = async (j, c) => { if (c.audio || c.document) seen = { c, existed: fs.existsSync((c.audio || c.document).url) }; sock.sent.push(c); return { key: { id: 'S' } }; };
+        m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.sp https://open.spotify.com/track/abc');
+        await spotify.execute(sock, m, mkCtx(sock, m, { command: 'sp', text: 'https://open.spotify.com/track/abc', args: ['https://open.spotify.com/track/abc'] }));
+        if (kind === 'text') {
+          assert.strictEqual(seen, null, 'over 50 MB: nothing is sent as a file');
+          assert(sock.sent.some(c => c.edit && /too large/.test(c.text) && c.text.includes('/huge')), 'link is replied instead');
+        } else {
+          assert(seen[kind === 'audio' ? 'c' : 'c'][kind], kind + ' for ' + path);
+          assert(seen.existed, 'file existed while sending');
+          assert(!fs.existsSync((seen.c.audio || seen.c.document).url), 'temp file removed after sending');
+        }
+      }
+    } finally { axios.get = realGet; server.close(); }
   }
 
   console.log('check-exec: ok');
