@@ -40,13 +40,13 @@ const loadSudo = () => {
   return [...new Set([...owners, ...env, ...file])];
 };
 
-const isSudo = (sender, list) => {
-  if (!sender || !list.length) return false;
-  const num = sender.split('@')[0].replace(/\D/g, '');
-  return list.some(s => {
-    const sNum = s.replace(/\D/g, '');
-    return num === sNum || num.endsWith(sNum.slice(-10));
-  });
+// Exact match on the full number; list entries with fewer than MIN_DIGITS digits are ignored.
+// alt = phone JID when the sender is a LID (key.participantAlt in groups, key.remoteJidAlt in DMs).
+const MIN_DIGITS = 7;
+const toNum = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+const isSudo = (sender, list, alt) => {
+  const nums = [sender, alt].map(toNum).filter(Boolean);
+  return list.some(s => { const n = toNum(s); return n.length >= MIN_DIGITS && nums.includes(n); });
 };
 
 const prefixes = (process.env.LIST_PREFIX || process.env.PREFIX || '.').split(',').map(p => p.trim());
@@ -188,12 +188,13 @@ module.exports = async (sock, m) => {
   m.text = body;
 
   const sender = m.sender || '';
+  const senderAlt = m.key.participantAlt || m.key.remoteJidAlt;
   if (!sender && !isFromMe) return;
 
   try {
     const { isBanned } = require('./plugins/ban');
     if (isBanned(m.chat)) {
-      if (!isFromMe && !isSudo(sender, loadSudo())) return;
+      if (!isFromMe && !isSudo(sender, loadSudo(), senderAlt)) return;
       const hasPrefix = prefixes.some(p => body.startsWith(p));
       if (!hasPrefix) return;
       const cmd = body.slice(prefixes.find(p => body.startsWith(p))?.length || 1).trim().split(/\s+/)[0]?.toLowerCase();
@@ -202,8 +203,8 @@ module.exports = async (sock, m) => {
   } catch (_) {}
 
   const sudoList   = loadSudo();
-  const isOwner    = isFromMe || isSudo(sender, sudoList);
-  const isSudoUser = !isFromMe && isSudo(sender, sudoList);
+  const isOwner    = isFromMe || isSudo(sender, sudoList, senderAlt);
+  const isSudoUser = !isFromMe && isSudo(sender, sudoList, senderAlt);
 
   const mode = (process.env.MODE || 'public').toLowerCase();
   if (!isFromMe) {
@@ -328,3 +329,5 @@ module.exports = async (sock, m) => {
 
   loader.exec(cmd, sock, m, ctx);
 };
+
+module.exports.isSudo = isSudo;
