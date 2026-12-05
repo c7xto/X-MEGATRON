@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 
 const TMP_DIR = path.join(__dirname, '..', 'database', 'tmp');
-const SESSION_DIR = path.join(__dirname, '..', 'sessions');
 const CACHE_DIR = path.join(__dirname, '..', 'cache');
 
 module.exports = {
@@ -42,32 +41,6 @@ module.exports = {
         deletedCount += count;
         totalSize += size;
         results.push(`_Temp files: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
-      }
-    }
-    
-    // 2. Clean old session backups (older than 1 day)
-    if (fs.existsSync(SESSION_DIR)) {
-      let count = 0;
-      let size = 0;
-      const now = Date.now();
-      const files = fs.readdirSync(SESSION_DIR);
-      
-      for (const file of files) {
-        const filePath = path.join(SESSION_DIR, file);
-        try {
-          const stats = fs.statSync(filePath);
-          if (file.includes('backup') || (now - stats.mtimeMs > 24 * 60 * 60 * 1000)) {
-            size += stats.size;
-            fs.unlinkSync(filePath);
-            count++;
-          }
-        } catch (_) {}
-      }
-      
-      if (count > 0) {
-        deletedCount += count;
-        totalSize += size;
-        results.push(`_Old sessions: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
       }
     }
     
