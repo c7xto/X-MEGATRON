@@ -69,6 +69,11 @@ const initSession = async (sessionDir) => {
   const envId = (process.env.SESSION_ID || '').trim();
   if (!envId) { log.error('SESSION_ID missing in .env'); process.exit(1); }
 
+  if (saved.loggedOut && saved.SESSION_ID === envId) {
+    log.error('This SESSION_ID was logged out — set a new SESSION_ID in .env');
+    process.exit(1);
+  }
+
   if (saved.SESSION_ID && saved.SESSION_ID !== envId) {
     fs.rmSync(sessionDir, { recursive: true, force: true });
     fs.mkdirSync(sessionDir, { recursive: true });
@@ -110,6 +115,19 @@ const loadGroupEventsDB = () => {
   return {};
 };
 
+let currentSock = null, reconnectTimer = null, retryMs = 5000, announced = false;
+const MAX_RETRY_MS = 5 * 60 * 1000;
+
+const scheduleReconnect = (why) => {
+  if (reconnectTimer) return;
+  log.warn(`Reconnecting in ${retryMs / 1000}s (${why})...`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    start().catch((e) => { log.error('Reconnect failed: ' + (e?.stack || e)); scheduleReconnect('start failed'); });
+  }, retryMs);
+  retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
+};
+
 const start = async () => {
   await loadBaileys();
 
@@ -130,6 +148,7 @@ const start = async () => {
     generateHighQualityLinkPreview: false,
     syncFullHistory: false,
   });
+  currentSock = sock;
 
   sock.decodeJid = (jid) => {
     if (!jid) return jid;
@@ -218,18 +237,29 @@ const start = async () => {
   });
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+    if (sock !== currentSock) return;
     if (connection === 'open') {
+      retryMs = 5000;
       log.success(`Connected as +${sock.user?.id?.split(':')[0]}`);
-      try {
-        const sp = path.join(__dirname, 'plugins', 'startup.js');
-        if (fs.existsSync(sp)) require('./plugins/startup').execute(sock);
-      } catch (_) {}
+      if (!announced) {
+        announced = true;
+        try {
+          const sp = path.join(__dirname, 'plugins', 'startup.js');
+          if (fs.existsSync(sp)) require('./plugins/startup').execute(sock);
+        } catch (_) {}
+      }
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      if (code === DisconnectReason.loggedOut) { log.error('Logged out — get a new SESSION_ID'); process.exit(1); }
-      log.warn(`Reconnecting (${code})...`);
-      setTimeout(start, 5000);
+      if (code === DisconnectReason.loggedOut) {
+        log.error('Logged out — deleting stale session, get a new SESSION_ID');
+        try {
+          fs.rmSync(sessionDir, { recursive: true, force: true });
+          fs.writeFileSync(SESSION_BACKUP, JSON.stringify({ SESSION_ID: (process.env.SESSION_ID || '').trim(), loggedOut: true }));
+        } catch (_) {}
+        process.exit(1);
+      }
+      scheduleReconnect(code);
     }
   });
 
@@ -321,9 +351,9 @@ const start = async () => {
       if (!m) return;
       await handler(sock, m);
     } catch (err) {
-      log.error(`Error handling message: ${err.message}`);
+      log.error(`Error handling message: ${err?.stack || err}`);
     }
   });
 };
 
-start();
+start().catch((e) => { log.error('Start failed: ' + (e?.stack || e)); process.exit(1); });
