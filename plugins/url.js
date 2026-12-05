@@ -10,6 +10,7 @@ const fs       = require('fs');
 const path     = require('path');
 const axios    = require('axios');
 const FormData = require('form-data');
+const { mediaSize, DOC_MAX } = require('../library/mediaLimit');
 
 const TMP_DIR = path.join(__dirname, '..', 'database', 'tmp');
 if (!fs.existsSync(TMP_DIR)) fs.mkdirSync(TMP_DIR, { recursive: true });
@@ -102,6 +103,8 @@ module.exports = {
     const mtype = m.quoted.mtype;
     const supported = ['imageMessage','videoMessage','audioMessage','stickerMessage','documentMessage'];
     if (!supported.includes(mtype)) return reply('_reply to an image, video, audio or document_');
+
+    if (mediaSize(m.quoted.msg) > DOC_MAX) return reply('_file too large (max 50 MB)_');
 
     await reply('_uploading_');
 
