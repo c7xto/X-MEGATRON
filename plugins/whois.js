@@ -7,13 +7,14 @@ module.exports = {
   usage: '.whois | .whois <number> | reply + .whois | mention + .whois',
 
   async execute(sock, m, context) {
-    const { reply, text, quoted, sender, isGroup } = context
+    const { reply, text, sender, isGroup } = context
+    const quoted = m.quoted
 
     let targetJid
 
     // 1. Reply case
-    if (quoted?.key?.participant) {
-      targetJid = quoted.key.participant
+    if (quoted?.sender) {
+      targetJid = quoted.sender
     }
 
     // 2. Mention case
@@ -56,9 +57,10 @@ module.exports = {
     if (isGroup) {
       try {
         const meta = await sock.groupMetadata(m.chat)
-        const user = meta.participants.find(p => p.id === targetJid)
+        const user = meta.participants.find(p => p.id === targetJid || p.lid === targetJid)
         if (user) {
           name = user.notify || user.name || name
+          if (user.phoneNumber) number = user.phoneNumber.split('@')[0]
         }
       } catch {}
     }
@@ -91,7 +93,8 @@ module.exports = {
     if (profilePicUrl) {
       try {
         const res = await axios.get(profilePicUrl, {
-          responseType: 'arraybuffer'
+          responseType: 'arraybuffer',
+          timeout: 15000
         })
 
         return await sock.sendMessage(
