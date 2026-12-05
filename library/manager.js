@@ -89,7 +89,7 @@ const smsg = (sock, m) => {
         remoteJid: m.chat,
         id:        ctx.stanzaId,
         fromMe:    qFromMe,
-        ...(m.isGroup && qSender ? { participant: qSender } : {})
+        ...(m.isGroup && qSender && !qFromMe ? { participant: qSender } : {})
       },
       body: qBody,
       text: qBody,

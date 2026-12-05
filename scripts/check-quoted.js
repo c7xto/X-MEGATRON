@@ -29,7 +29,7 @@ assert.strictEqual(m.quoted.body, '');
 
 // the bot's own message (phone jid with device suffix, and LID) is fromMe
 m = mk('123@g.us', '2223334444@s.whatsapp.net', { conversation: 'x' }, '15550001111@s.whatsapp.net');
-assert.strictEqual(m.quoted.key.fromMe, true);
+assert.deepStrictEqual(m.quoted.key, { remoteJid: '123@g.us', id: 'QID', fromMe: true }); // own message: no participant
 m = mk('123@g.us', '2223334444@s.whatsapp.net', { conversation: 'x' }, '99887766@lid');
 assert.strictEqual(m.quoted.fromMe, true);
 

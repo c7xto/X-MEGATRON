@@ -26,17 +26,8 @@ module.exports = {
         return reply('_Could not find quoted message_');
       }
 
-      // Build delete key
-      const deleteKey = {
-        remoteJid: m.chat,
-        id: quotedKey.id,
-        fromMe: quotedKey.fromMe || false
-      };
-
-      // Add participant for groups
-      if (m.isGroup) {
-        deleteKey.participant = quotedKey.participant || m.quoted.sender;
-      }
+      // m.quoted.key already has remoteJid, id, fromMe and (for others in a group) participant
+      const deleteKey = quotedKey;
 
       // Send delete command
       await sock.sendMessage(m.chat, { delete: deleteKey });
