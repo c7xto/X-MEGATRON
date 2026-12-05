@@ -26,7 +26,7 @@ module.exports = {
       const data = response.data;
       
       if (!data || data.status !== 'success' || !data.phone_valid) {
-        return reply('_Could not find details for that number._\n_Make sure it includes the country code._\n_Example: .true +918111857757_');
+        return reply('_Could not find details for that number._\n_Make sure it includes the country code._\n_Example: .carrier +918111857757_');
       }
       
       const output = 
