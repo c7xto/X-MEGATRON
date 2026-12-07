@@ -1,118 +1,124 @@
-# X - MEGATRON- WhatsApp Bot (Baileys)
+<p align="center">
+  <img src="assets/banner.png" alt="Zev Bot: a WhatsApp bot you run yourself" width="100%">
+</p>
 
-A minimal, **multi-session WhatsApp bot** built using **Baileys**.  
-This project is designed to be lightweight, extendable, and compatible with **Render**.
+<p align="center">
+  <img src="https://img.shields.io/badge/node-20%2B-ffcc1f?style=for-the-badge&labelColor=120607" alt="Node 20+">
+  <img src="https://img.shields.io/badge/whatsapp-multi--device-ffcc1f?style=for-the-badge&labelColor=120607" alt="WhatsApp multi-device">
+  <img src="https://img.shields.io/badge/plugins-gist%20install-ffcc1f?style=for-the-badge&labelColor=120607" alt="Plugins from a gist">
+  <img src="https://img.shields.io/badge/license-MIT-ffcc1f?style=for-the-badge&labelColor=120607" alt="MIT license">
+</p>
 
----
-
-### FORK THIS REPO
-
-1. Must Fork This Repo Before Deployment!
-   <br> 
-<a href="https://github.com/COD-LUCAS/X-MEGATRON-/fork">
-  <img title="FORK REPO" src="https://img.shields.io/badge/FORK REPO-h?color=black&style=for-the-badge&logo=stackshare">
-</a>
-
----
-
-## - Scan QR & Generate Session
-
-## 🔐 Generate Session ID
-
-Click any server below to scan the QR code and generate your **SESSION ID**:
-
-<br>
-
-### 🖥️ Server 1
-<a href="https://xmegatronv1.onrender.com/" target="_blank">
-  <img
-    alt="SCAN QR SERVER 1"
-    src="https://img.shields.io/badge/Server_1-Scan_QR-000000?style=for-the-badge&logo=scan&logoColor=white"
-  />
-</a>
-
-<br><br>
-
-### 🖥️ Server 2
-<a href="https://xmegatronv1.onrender.com/" target="_blank">
-  <img
-    alt="SCAN QR SERVER 2"
-    src="https://img.shields.io/badge/Server_2-Scan_QR-000000?style=for-the-badge&logo=scan&logoColor=white"
-  />
-</a>
+**Zev Bot** is a WhatsApp bot framework for developers and power users, built on Baileys.
+Link your number, deploy it where you like, add plugins.
 
 ---
 
-### DEPLOY TO RENDER
+## 🟡 Get started in 3 steps
 
-1. If you don't have a Render account, create one.  
-   <br>
-<a href='https://dashboard.render.com/register' target="_blank">
-  <img alt='Render' src='https://img.shields.io/badge/-Create-black?style=for-the-badge&logo=render&logoColor=white'/>
-</a>
+### 1. Get your session ID
 
-2. Get [DATABASE_URL](https://dashboard.render.com)  
+Open the Zev Bot session site, type your WhatsApp number (or scan the QR), and enter the 8-letter code in
+**WhatsApp → Linked devices → Link a device → Link with phone number**.
+Your session ID lands in your own chat ("Message yourself"). It starts with `zev~`.
 
-3. Get your [Render API key](https://dashboard.render.com/u/settings#api-keys)  
+> Keep it private. Anyone with your session ID can run a bot on your account.
 
-4. Now deploy:  
-   <br>
-<a href='https://dashboard.render.com/web/new' target="_blank">
-  <img alt='Render Deploy' src='https://img.shields.io/badge/-DEPLOY-black?style=for-the-badge&logo=render&logoColor=white'/>
-</a>
+### 2. Fork this repo
+
+<a href="https://github.com/c7xto/X-MEGATRON/fork"><img src="https://img.shields.io/badge/fork%20this%20repo-120607?style=for-the-badge&logo=github&logoColor=ffcc1f" alt="Fork this repo"></a>
+
+### 3. Deploy
+
+Set at least `SESSION_ID` and `OWNER` (see [Settings](#%EF%B8%8F-settings)), then pick a host.
+
+<details>
+<summary><b>Render</b></summary>
+
+1. render.com → **New → Web Service** → connect your fork.
+2. Runtime **Node**, build `npm install`, start `npm start`.
+3. Environment tab: add `SESSION_ID=zev~your_paste_id` and `OWNER=your_number`.
+4. Deploy.
+
+</details>
+
+<details>
+<summary><b>Koyeb</b></summary>
+
+1. koyeb.com → **Create App** → connect your fork.
+2. Node.js 20, build `npm install`, start `npm start`.
+3. Add `SESSION_ID` and `OWNER` as environment variables, then deploy.
+
+</details>
+
+<details>
+<summary><b>VPS / RDP</b></summary>
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install nodejs -y
+git clone https://github.com/c7xto/X-MEGATRON && cd X-MEGATRON && npm install
+printf 'SESSION_ID=zev~your_paste_id\nOWNER=your_number\nPREFIX=.\nMODE=public\n' > .env
+npm i -g pm2 && pm2 start ecosystem.config.js && pm2 save && pm2 startup
+```
+
+</details>
+
+<details>
+<summary><b>Pterodactyl / private panel</b></summary>
+
+1. Create a server with the **Node.js** egg (Node 20 or newer).
+2. In the console: `git clone https://github.com/c7xto/X-MEGATRON .` then `npm install`.
+3. Startup tab: start command `node index.js`, add `SESSION_ID` and `OWNER`.
+4. Press **Start**.
+
+</details>
 
 ---
 
+## 🧩 What it does
 
-### Steps
-1. Open the QR page  
-2. Scan the QR using WhatsApp  
-3. Copy the generated **SESSION ID**
+| | |
+|---|---|
+| **📥 Downloads** | Paste an Instagram, YouTube, TikTok, Facebook, X or Pinterest link and the bot sends the media back. Or `.dl <link>`, `.song`, `.ytv`, `.sp`. |
+| **🎨 Stickers & convert** | `.sticker`, `.take`, `.attp`, `.brat`, sticker to `.photo` / `.video`, `.mp3`, `.pdf`. |
+| **👥 Groups** | `.antilink`, `.antispam`, `.warn` (3 warnings = removed), `.kick`, `.promote`, `.tagall`, `.welcome`, `.mute`. |
+| **🛠️ Tools** | `.tr` (reply to translate to English), `.remind 30m call mom`, `.carrier` (number details), `.tts`, `.identify` (find a song), `.url`, `.whois`. |
+| **👑 Owner** | Sudo users (`.setsudo`), `.mode`, `.setvar`, `.install <gist>` for plugins, `.reload`, auto temp-file cleanup. |
 
----
-
-## - Important Notice
-
-This bot is **NOT ready to use by default**.
-
-You **must** configure the following environment variables before running:
-
-- `SESSION_ID`
-- `OWNER`
-- `PREFIX`
-- `MODE`
-
-If these are not set correctly, the bot **will not work**.
+Send `.menu` for the full list, or `.help <command>` to see how one works.
 
 ---
 
-## ✨ Features
+## ⚙️ Settings
 
-- ✅ Multi-session support  
-- ✅ Session loading from **Pastebin**  
-- ✅ Plugin-based command system  
-- ✅ Clean, step-by-step startup logs  
-- ✅ Local **PM2** support  
-- ✅ Fully **Render compatible**
+Put these in `.env` (or your host's environment variables).
 
----
-
-## 📦 Requirements
-
-- **Node.js v20+**
-- A valid **Baileys session** stored on Pastebin
-- Basic knowledge of **environment variables**
+| Name | Needed | What it does |
+|---|---|---|
+| `SESSION_ID` | yes | Your session ID, `zev~...` |
+| `OWNER` | yes | Your number with country code, no `+` (several: comma-separated) |
+| `PREFIX` | no | Command prefix, default `.` |
+| `MODE` | no | `public` (default), `private`, `group` or `pm` |
+| `SUDO` | no | Extra numbers allowed to use owner commands |
+| `ALIVE` | no | Your `.alive` message, optionally `text;image_url` |
+| `PACK_NAME`, `PACK_AUTHOR` | no | Sticker pack name and author |
 
 ---
 
-## 🚀 Setup Guide
+## 🔌 Plugins
 
-1. **Fork** this repository  
-2. Create a `.env` file in the root directory  
-3. Add your environment variables:
-   ```env
-   SESSION_ID=your_session_id_here
-   OWNER=your_number_here
-   PREFIX=!
-   MODE=public
+Install a plugin from a GitHub gist:
 
+```
+.install https://gist.github.com/you/abc123
+.plugins          list installed plugins
+.remove <name>    uninstall
+```
+
+Each plugin is one file in `plugins/` that exports `command`, `desc` and `execute(sock, m, ctx)`. Copy any built-in plugin as a starting point.
+
+---
+
+<p align="center">
+  <sub>Zev Bot · based on X-MEGATRON by <a href="https://github.com/COD-LUCAS">COD-LUCAS</a> · MIT license</sub>
+</p>
