@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DB = path.join(__dirname, '..', 'database');
-for (const f of ['autodl.json', 'antilink.json', 'warns.json']) { try { fs.renameSync(path.join(DB, f), path.join(DB, f + '.bak')); } catch (_) {} }
+for (const f of ['autodl.json', 'antilink.json', 'warns.json', 'antispam.json']) { try { fs.renameSync(path.join(DB, f), path.join(DB, f + '.bak')); } catch (_) {} }
 
 // stub the group admin lookup before the plugins load it
 const isAdminPath = require.resolve('../library/isAdmin');
@@ -132,6 +132,26 @@ Date.now = () => now;
     await warn.execute(sock, wmsg('.warn', '100@lid', null), wctx('warn'));
     assert(/Reply to a message/.test(said2.pop()), 'no target -> how to use');
 
+    // anti-spam: off by default; on: 7th message in 10 s deleted + one warning; 4 same texts in a row too
+    const antispam = require('../plugins/antispam');
+    const sg = '654@g.us';
+    sock = mkSock(); admins = { isSenderAdmin: false, isBotAdmin: true };
+    for (let i = 0; i < 10; i++) await antispam.groupFilter(sock, msg(sg, 'hi ' + i, '300@lid'), ctx());
+    assert.strictEqual(sock.sent.length, 0, 'anti-spam off: nothing');
+    await antispam.execute(sock, msg(sg, '.antispam on'), ctx({ isOwner: true, args: ['on'] }));
+    now += 60000;
+    for (let i = 0; i < 9; i++) await antispam.groupFilter(sock, msg(sg, 'msg ' + i, '300@lid'), ctx());
+    assert.strictEqual(sock.sent.filter(c => c.delete).length, 3, 'messages 7-9 deleted');
+    assert.strictEqual(sock.sent.filter(c => /too many messages \(1\/3\)/.test(c.text || '')).length, 1, 'one warning per burst');
+    now += 60000; sock = mkSock();
+    for (let i = 0; i < 4; i++) { await antispam.groupFilter(sock, msg(sg, 'BUY NOW', '301@lid'), ctx()); now += 3000; }
+    assert.strictEqual(sock.sent.filter(c => c.delete).length, 1, '4th repeat deleted');
+    assert(sock.sent.some(c => /repeating the same message/.test(c.text || '')), 'repeat warning');
+    now += 60000; sock = mkSock(); admins = { isSenderAdmin: true, isBotAdmin: true };
+    for (let i = 0; i < 9; i++) await antispam.groupFilter(sock, msg(sg, 'a' + i, '302@lid'), ctx());
+    assert.strictEqual(sock.sent.length, 0, 'admins skipped');
+    await antispam.execute(sock, msg(sg, '.antispam off'), ctx({ isOwner: true, args: ['off'] }));
+
     // a command that throws answers with the raw error
     global.pluginLoader = undefined;
     const main = require('../main');
@@ -153,7 +173,7 @@ Date.now = () => now;
 
     console.log('check-autolink: all passed');
   } finally {
-    for (const f of ['autodl.json', 'antilink.json', 'warns.json']) {
+    for (const f of ['autodl.json', 'antilink.json', 'warns.json', 'antispam.json']) {
       try { fs.unlinkSync(path.join(DB, f)); } catch (_) {}
       try { fs.renameSync(path.join(DB, f + '.bak'), path.join(DB, f)); } catch (_) {}
     }
