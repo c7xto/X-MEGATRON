@@ -14,7 +14,8 @@ Link your number, deploy it where you like, add plugins.
 
 ---
 
-## 🟡 Get started in 3 steps
+<a id="get-started"></a>
+<img src="assets/readme/h-start.png" alt="1. Get started" width="100%">
 
 ### 1. Get your session ID
 
@@ -30,7 +31,7 @@ Your session ID lands in your own chat ("Message yourself"). It starts with `zev
 
 ### 3. Deploy
 
-Set at least `SESSION_ID` and `OWNER` (see [Settings](#%EF%B8%8F-settings)), then pick a host.
+Set at least `SESSION_ID` and `OWNER` (see [Settings](#settings)), then pick a host.
 
 <details>
 <summary><b>Render</b></summary>
@@ -75,7 +76,8 @@ npm i -g pm2 && pm2 start ecosystem.config.js && pm2 save && pm2 startup
 
 ---
 
-## 🧩 What it does
+<a id="what-it-does"></a>
+<img src="assets/readme/h-features.png" alt="2. What it does" width="100%">
 
 | | |
 |---|---|
@@ -89,7 +91,8 @@ Send `.menu` for the full list, or `.help <command>` to see how one works.
 
 ---
 
-## ⚙️ Settings
+<a id="settings"></a>
+<img src="assets/readme/h-settings.png" alt="3. Settings" width="100%">
 
 Put these in `.env` (or your host's environment variables).
 
@@ -105,7 +108,8 @@ Put these in `.env` (or your host's environment variables).
 
 ---
 
-## 🔌 Plugins
+<a id="plugins"></a>
+<img src="assets/readme/h-plugins.png" alt="4. Plugins" width="100%">
 
 Install a plugin from a GitHub gist:
 
