@@ -2,6 +2,9 @@ const fs = require("fs");
 const path = require("path");
 const DB_DIR = path.join(__dirname, "..", "database");
 const SETTINGS_FILE = path.join(DB_DIR, "settings.json");
+const MENU_VIDEO = path.join(__dirname, "..", "assets", "menu.mp4");
+// settings.json on existing installs still holds this old default, so treat it as "not customised"
+const OLD_DEFAULT_IMAGE = "https://files.catbox.moe/a6pqf1.jpg";
 
 const DEFAULT_SETTINGS = {
   botName: "Zev Bot",
@@ -106,8 +109,13 @@ module.exports = {
       text += `_Type ${prefix}help song to see how a command works._\n`;
       text += `_Paste any Instagram, YouTube, TikTok, Facebook, X or Pinterest link and I'll download it._`;
 
-      // ── Image ─────────────────────────────────────────────────────
+      // ── Animated Zev Bot banner, unless a custom menu image was set ─
       const imageUrl = settings.menuImage;
+      if ((!imageUrl || imageUrl === OLD_DEFAULT_IMAGE) && fs.existsSync(MENU_VIDEO)) {
+        return sock.sendMessage(m.chat, { video: fs.readFileSync(MENU_VIDEO), mimetype: "video/mp4", gifPlayback: true, caption: text }, { quoted: m });
+      }
+
+      // ── Image ─────────────────────────────────────────────────────
       let imageBuffer;
 
       if (imageUrl && imageUrl.startsWith('http')) {
