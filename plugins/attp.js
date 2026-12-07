@@ -94,7 +94,7 @@ module.exports = {
       const mp4Buffer = await renderBlinkingMp4(input);
 
       webpPath = await writeExifVid(mp4Buffer, {
-        packname: 'Zev',
+        packname: 'Zev Bot',
         author:   'COD-LUCAS'
       });
 

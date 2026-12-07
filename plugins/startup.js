@@ -23,7 +23,7 @@ module.exports = {
       const prefix = process.env.PREFIX  || '.';
 
       const text =
-        `*Zev*\n\n` +
+        `*Zev Bot*\n\n` +
         `\`\`\`DEVELOPER : COD-LUCAS\`\`\`\n\n` +
         `_Status   : Online_\n` +
         `_Mode     : ${mode}_\n` +

@@ -38,7 +38,7 @@ function getPackForSender(sender) {
   if (db[sender]) return db[sender];
   // Fall back to global default from config
   return {
-    packname: config.sticker?.packname || 'Zev',
+    packname: config.sticker?.packname || 'Zev Bot',
     author:   config.sticker?.author   || 'COD-LUCAS',
   };
 }
@@ -60,7 +60,7 @@ async function addExif(webpBuffer, packname, author) {
     const img  = new webp.Image();
     const json = {
       'sticker-pack-id':        'https://github.com/COD-LUCAS/x-megatron',
-      'sticker-pack-name':      packname || 'Zev',
+      'sticker-pack-name':      packname || 'Zev Bot',
       'sticker-pack-publisher': author   || 'COD-LUCAS',
       'emojis': ['']
     };
@@ -155,7 +155,7 @@ module.exports = {
 
       if (!text) return reply(
         `_current pack:_\n` +
-        `_packname: ${config.sticker?.packname || 'Zev'}_\n` +
+        `_packname: ${config.sticker?.packname || 'Zev Bot'}_\n` +
         `_author: ${config.sticker?.author || 'COD-LUCAS'}_\n\n` +
         `_usage: .setstickerpackname packname;author_\n` +
         `_example: .setstickerpackname My Bot;Owner Name_\n\n` +
@@ -168,7 +168,7 @@ module.exports = {
         savePackDB(db);
         return reply(
           `_pack name reset to default_\n` +
-          `_packname: ${config.sticker?.packname || 'Zev'}_\n` +
+          `_packname: ${config.sticker?.packname || 'Zev Bot'}_\n` +
           `_author: ${config.sticker?.author || 'COD-LUCAS'}_`
         );
       }

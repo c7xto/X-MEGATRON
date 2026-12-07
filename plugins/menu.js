@@ -8,7 +8,7 @@ const DB_DIR = path.join(__dirname, "..", "database");
 const SETTINGS_FILE = path.join(DB_DIR, "settings.json");
 
 const DEFAULT_SETTINGS = {
-  botName: "Zev",
+  botName: "Zev Bot",
   menuImage: "https://files.catbox.moe/a6pqf1.jpg",
   owner: "COD-LUCAS"
 };

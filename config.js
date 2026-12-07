@@ -11,7 +11,7 @@ module.exports = {
   prefix: process.env.PREFIX || '.',
 
   sticker: {
-    packname: process.env.PACK_NAME   || 'Zev',
+    packname: process.env.PACK_NAME   || 'Zev Bot',
     author:   process.env.PACK_AUTHOR || 'COD-LUCAS',
   },
 
