@@ -122,10 +122,10 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   await menu.execute(sock, m, mkCtx(sock, m, { command: 'menu' }));
   const caption = sock.sent[0][1].caption;
   for (const c of ['.sticker', '.tagall', '.delete', '.reload']) assert(caption.includes(c), 'menu lists ' + c);
-  assert(!/`\.menu`/.test(caption), 'menu does not list itself (as before)');
+  assert(!/\.menu\b/.test(caption), 'menu does not list itself (as before)');
   assert.strictEqual(require('../plugins/take'), takeBefore, 'plugins were not re-required');
   assert.strictEqual(global.__takeCleanTimer, timerBefore, 'take.js timer not re-created');
-  const cmdCount = Number(/Commands:\* (\d+)/.exec(caption)[1]);
+  const cmdCount = Number(/🧩 (\d+) cmds/.exec(caption)[1]);
   assert(cmdCount > 50, 'command count ' + cmdCount);
   require('axios').get = axiosGet;
   delete global.pluginLoader;

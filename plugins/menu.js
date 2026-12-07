@@ -43,20 +43,33 @@ function formatUptime(seconds) {
 }
 
 // Built from the plugins the loader already holds (no re-require, so no top-level code re-runs)
+// category -> [{ cmds, desc }], one entry per plugin
 function buildMenuCache() {
   const categories = {};
   for (const plugin of global.pluginLoader?.plugins || []) {
     if (!plugin.command || plugin === module.exports) continue;
-    const category = (plugin.category || "basic").toUpperCase();
-    if (!categories[category]) categories[category] = [];
-    const cmds = Array.isArray(plugin.command) ? plugin.command : [plugin.command];
-    cmds.forEach(cmd => categories[category].push(cmd));
+    const raw = (plugin.category || "basic").toUpperCase();
+    const category = MERGE[raw] || raw;
+    (categories[category] ||= []).push({
+      cmds: Array.isArray(plugin.command) ? plugin.command : [plugin.command],
+      desc: plugin.desc || plugin.description || "",
+    });
   }
   return categories;
 }
 
+// few big sections instead of many one-line ones
+const MERGE = {
+  DOWNLOADER: 'DOWNLOAD', 'ANTI-FUNCTIONS': 'GROUP', APP: 'SETTINGS', STICKER: 'STICKER & CONVERT',
+  CONVERTER: 'STICKER & CONVERT', UTILITY: 'TOOLS', MEDIA: 'TOOLS', INFO: 'TOOLS', MISC: 'TOOLS', BASIC: 'TOOLS',
+};
+
+// first clause only: "a | b" and "a. b" descriptions read badly in one line
+const firstPart = (t) => t.split(/ \| |\. /)[0];
+const short = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+
 const CATEGORY_ICONS = {
-  DOWNLOADER: '📥', GROUP: '👥', OWNER: '👑', CONVERTER: '🔄', MEDIA: '🎞️', FUN: '🎉',
+  DOWNLOAD: '📥', 'STICKER & CONVERT': '🎨', SETTINGS: '⚙️', DOWNLOADER: '📥', GROUP: '👥', OWNER: '👑', CONVERTER: '🔄', MEDIA: '🎞️', FUN: '🎉',
   TOOLS: '🛠️', UTILITY: '🛠️', SEARCH: '🔎', INFO: 'ℹ️', MISC: '✨', BASIC: '✨', AI: '🤖', SYSTEM: '⚙️',
 };
 
@@ -77,7 +90,7 @@ module.exports = {
       const server    = os.platform().toUpperCase();
       const freeMem   = formatBytes(os.freemem());
       const CACHED_MENU = buildMenuCache();
-      const totalCmds = Object.values(CACHED_MENU).reduce((n, cmds) => n + cmds.length, 0);
+      const totalCmds = Object.values(CACHED_MENU).reduce((n, list) => n + list.reduce((k, p) => k + p.cmds.length, 0), 0);
 
       const totalPlugins = (() => {
         let count = 0;
@@ -100,34 +113,23 @@ module.exports = {
       } catch {}
 
       // ── Header ────────────────────────────────────────────────────
-      let text = `╭━━━〔 *${botName}* 〕━━━
-`;
-      text += `┃ 👤 *User:* ${userName}
-`;
-      text += `┃ 👑 *Owner:* ${owner}
-`;
-      text += `┃ ⚙️ *Prefix:* ${prefix}   *Mode:* ${mode}
-`;
-      text += `┃ ⏱️ *Uptime:* ${uptime}
-`;
-      text += `┃ 💾 *Free RAM:* ${freeMem}
-`;
-      text += `┃ 🧩 *Commands:* ${totalCmds}  ·  *Plugins:* ${totalPlugins}  ·  *v${version}*
-`;
-      text += `╰━━━━━━━━━━━━━━━━━━━━
+      let text = `╭─ *${botName.toUpperCase()}* ─────────\n`;
+      text += `│ 👤 ${userName}   ⏱ ${uptime}   🧩 ${totalCmds} cmds\n`;
+      text += `│ ⚙️ Prefix ${prefix}  ·  ${mode}  ·  👑 ${owner}\n`;
+      text += `│ 💾 ${freeMem} free  ·  ${totalPlugins} plugins  ·  v${version}\n`;
+      text += `╰──────────────────\n\n`;
 
-`;
-
-      // ── Categories: one block each, commands in a compact list ───
+      // ── Sections: one line per plugin, its commands and what it does ─
       for (const cat of Object.keys(CACHED_MENU).sort()) {
-        const cmds = [...new Set(CACHED_MENU[cat])].sort();
-        text += `${CATEGORY_ICONS[cat] || '✦'} *${cat}*  _(${cmds.length})_
-`;
-        text += cmds.map(cmd => `\`${prefix}${cmd}\``).join('  ') + `
-
-`;
+        text += `*${CATEGORY_ICONS[cat] || '✦'} ${cat}*\n`;
+        const list = [...CACHED_MENU[cat]].sort((x, y) => x.cmds[0].localeCompare(y.cmds[0]));
+        for (const { cmds, desc } of list) {
+          const names = cmds.slice(0, 3).map(c => `${prefix}${c}`).join(' · ') + (cmds.length > 3 ? ' …' : '');
+          text += `› ${names}${desc ? ` – ${short(firstPart(desc), 42)}` : ''}\n`;
+        }
+        text += `\n`;
       }
-      text += `💡 _Send an Instagram, YouTube, Pinterest, TikTok, Facebook or X link and I download it for you._`;
+      text += `💡 _Paste any Instagram, YouTube, Pinterest, TikTok, Facebook or X link and I'll download it._`;
 
       // ── Image ─────────────────────────────────────────────────────
       const imageUrl = settings.menuImage;

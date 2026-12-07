@@ -1,5 +1,6 @@
 module.exports = {
   command: ['reboot', 'reload'],
+  desc: 'Restart the bot or reload plugins',
   owner: true,
   sudo: true,
   category: 'owner',

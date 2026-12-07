@@ -43,6 +43,7 @@ const jidMatchesSuffix = (a, b) => {
 
 module.exports = {
   command: ['setsudo', 'delsudo', 'listsudo'],
+  desc: 'Add, remove or list sudo users',
   owner: true,
   category: 'owner',
 
