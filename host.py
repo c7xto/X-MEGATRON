@@ -32,7 +32,8 @@ def node_bin():
 def install(bin_dir):
     env = {k: v for k, v in os.environ.items() if k in KEEP_ENV}
     env["PATH"] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
-    lock = hashlib.sha256((ROOT / "package-lock.json").read_bytes()).hexdigest()
+    # package.json too: its allowScripts list decides which install scripts npm runs
+    lock = hashlib.sha256((ROOT / "package.json").read_bytes() + (ROOT / "package-lock.json").read_bytes()).hexdigest()
     stamp = ROOT / "node_modules" / ".lock-sha256"
     if not stamp.exists() or stamp.read_text() != lock:
         say("installing packages")

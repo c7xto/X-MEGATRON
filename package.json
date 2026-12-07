@@ -49,5 +49,10 @@
   },
   "bugs": {
     "url": "https://github.com/COD-LUCAS/x-megatron/issues"
+  },
+  "allowScripts": {
+    "sharp@0.30.7": true,
+    "ffmpeg-static@5.3.0": true,
+    "@itsliaaa/baileys@0.5.6": true
   }
 }
