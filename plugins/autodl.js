@@ -78,8 +78,13 @@ module.exports = {
         const result = await fetchMedia(link.route, params);
         for (const item of mediaItems(result).slice(0, MAX_ITEMS)) {
           // unknown size: send the link rather than an uncapped inline download
-          if (!(await remoteSize(item.url))) await sock.sendMessage(m.chat, { text: item.url }, { quoted: m });
-          else await sendRemote(sock, m, item.kind, item.url);
+          const size = await remoteSize(item.url);
+          const sent = !size ? await sock.sendMessage(m.chat, { text: item.url }, { quoted: m })
+            : await sendRemote(sock, m, item.kind, item.url);
+          // debug: carousel photos reported missing though the send resolved
+          const msg = sent?.message || {};
+          console.log('autodl sent', item.kind, size, m.chat, sent?.key?.id, Object.keys(msg).join(','),
+            msg.imageMessage ? `${msg.imageMessage.mimetype} ${msg.imageMessage.width}x${msg.imageMessage.height} thumb=${msg.imageMessage.jpegThumbnail?.length}` : '');
         }
       })());
       await react('✅');
