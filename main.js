@@ -82,6 +82,9 @@ function getBondKey(sm) {
   return toHex(sm.fileSha256) || null;
 }
 
+const redact = (text) => Object.entries(process.env).reduce((t, [k, v]) =>
+  v && v.length >= 8 && /KEY|TOKEN|SECRET|SESSION|PASS|API|URL/i.test(k) ? t.split(v).join(`<${k}>`) : t, text);
+
 class Loader {
   constructor() { this.plugins = []; this.map = new Map(); this.load(); }
 
@@ -119,7 +122,13 @@ class Loader {
     if (p.admin   && !ctx.isAdmin && !ctx.isOwner) return;
     if (p.group   && !m.isGroup) return;
     if (p.private && m.isGroup) return;
-    p.execute(sock, m, ctx);
+    // a failing command answers with the raw error instead of going silent:
+    // the owner gets the full stack, others the message; secret .env values are masked
+    Promise.resolve().then(() => p.execute(sock, m, ctx)).catch((e) => {
+      console.error(`[${cmd}]`, e?.stack || e);
+      const detail = redact(String(ctx.isOwner ? (e?.stack || e) : (e?.message || e))).slice(0, ctx.isOwner ? 1500 : 300);
+      sock.sendMessage(m.chat, { text: `❌ *.${cmd} failed*\n\n\`\`\`${detail}\`\`\`` }, { quoted: m }).catch(() => {});
+    });
   }
 
   // ── FIX: onText fires for ALL messages — fromMe and non-fromMe ───
@@ -129,15 +138,15 @@ class Loader {
     if (!m.body?.trim()) return;
     for (const p of this.plugins) {
       if (!p.onText && !p.handleText) continue;
-      if (p.handleText) p.handleText(sock, m, ctx);
-      else if (p.onText) p.execute(sock, m, ctx);
+      Promise.resolve().then(() => p.handleText ? p.handleText(sock, m, ctx) : p.execute(sock, m, ctx))
+        .catch((e) => console.error('[text hook]', e?.stack || e));
     }
   }
 
   groupFilter(sock, m, ctx) {
     for (const p of this.plugins) {
       if (!p.groupFilter) continue;
-      try { p.groupFilter(sock, m, ctx); } catch (_) {}
+      Promise.resolve().then(() => p.groupFilter(sock, m, ctx)).catch((e) => console.error('[group filter]', e?.stack || e));
     }
   }
 

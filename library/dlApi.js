@@ -23,12 +23,12 @@ const providers = () => {
   return list;
 };
 
-// route: 'instagram' | 'ytaudio' | 'ytmp4' | 'pinterest'
+// route: 'instagram' | 'ytaudio' | 'ytmp4' | 'pinterest', or '' for the any-site route (url, type=mp4|mp3)
 async function fetchMedia(route, params) {
   const errors = [];
   for (const p of providers()) {
     try {
-      const { data } = await axios.get(`${p.base}/api/download/${route}`, {
+      const { data } = await axios.get(`${p.base}/api/download${route ? '/' + route : ''}`, {
         params: { ...params, apikey: p.key }, timeout: 90000, validateStatus: () => true
       });
       if (data?.success && data.result?.download) return data.result;

@@ -267,14 +267,23 @@ const start = async () => {
 
   const handler = require('./main');
 
+  const { normalizeMessageContent, getContentType } = require('@itsliaaa/baileys');
+
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
-    const raw = messages[0];
+    for (const raw of messages) await onMessage(raw);   // one event can carry several messages
+  });
+
+  const onMessage = async (raw) => {
     if (!raw?.message) return;
     if (!raw?.key?.id) return;
 
     if (raw.key?.id?.startsWith('BAE5') && raw.key.id.length === 16) return;
     if (raw.key.remoteJid === 'status@broadcast') return;
+
+    // unwrap disappearing-chat, view-once, document-with-caption and edit wrappers
+    raw.message = normalizeMessageContent(raw.message);
+    if (!raw.message) return;
 
     // Dedup by message ID
     if (seenIds.has(raw.key.id)) return;
@@ -309,12 +318,9 @@ const start = async () => {
       }
     }
 
-    if (raw.message.ephemeralMessage) {
-      raw.message = raw.message.ephemeralMessage.message;
-    }
-
-    const mtype = Object.keys(raw.message)[0];
-    if (SILENT_TYPES.has(mtype)) return;
+    // the real content type: a group message can start with senderKeyDistributionMessage
+    const mtype = getContentType(raw.message);
+    if (!mtype || SILENT_TYPES.has(mtype)) return;
     if (raw.messageStubType) return;
 
     const messageContent = (
@@ -338,8 +344,9 @@ const start = async () => {
 
     if (!isMediaMsg && !messageContent) return;
 
-    // Rate limiting — non-bot messages only
-    if (!raw.key.fromMe) {
+    // Rate limiting: commands only, so anti-link and auto-download still see every message
+    const cmdPrefixes = (process.env.LIST_PREFIX || process.env.PREFIX || '.').split(',').map(p => p.trim());
+    if (!raw.key.fromMe && cmdPrefixes.some(p => messageContent.startsWith(p))) {
       const rlKey = `${raw.key.participant || raw.key.remoteJid}::${raw.key.remoteJid}`;
       const now   = Date.now();
       if (rateMap.has(rlKey) && now - rateMap.get(rlKey) < RATE_MS) return;
@@ -355,7 +362,7 @@ const start = async () => {
     } catch (err) {
       log.error(`Error handling message: ${err?.stack || err}`);
     }
-  });
+  };
 };
 
 start().catch((e) => { log.error('Start failed: ' + (e?.stack || e)); process.exit(1); });

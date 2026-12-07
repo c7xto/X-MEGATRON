@@ -55,6 +55,11 @@ function buildMenuCache() {
   return categories;
 }
 
+const CATEGORY_ICONS = {
+  DOWNLOADER: '📥', GROUP: '👥', OWNER: '👑', CONVERTER: '🔄', MEDIA: '🎞️', FUN: '🎉',
+  TOOLS: '🛠️', UTILITY: '🛠️', SEARCH: '🔎', INFO: 'ℹ️', MISC: '✨', BASIC: '✨', AI: '🤖', SYSTEM: '⚙️',
+};
+
 module.exports = {
   command: ["menu", "help"],
   category: "misc",
@@ -95,34 +100,34 @@ module.exports = {
       } catch {}
 
       // ── Header ────────────────────────────────────────────────────
-      let text = `*${botName}*\n\n`;
-      text += `\`\`\`\n`;
-      text += `┌─────────────────────\n`;
-      text += `│ PREFIX   : ${prefix}\n`;
-      text += `│ MODE     : ${mode}\n`;
-      text += `│ OWNER    : ${owner}\n`;
-      text += `│ USER     : ${userName}\n`;
-      text += `├─────────────────────\n`;
-      text += `│ SERVER   : ${server}\n`;
-      text += `│ RAM      : ${freeMem}\n`;
-      text += `│ VERSION  : ${version}\n`;
-      text += `│ UPTIME   : ${uptime}\n`;
-      text += `├─────────────────────\n`;
-      text += `│ PLUGINS  : ${totalPlugins}\n`;
-      text += `│ COMMANDS : ${totalCmds}\n`;
-      text += `└─────────────────────\n`;
-      text += `\`\`\`\n\n`;
+      let text = `╭━━━〔 *${botName}* 〕━━━
+`;
+      text += `┃ 👤 *User:* ${userName}
+`;
+      text += `┃ 👑 *Owner:* ${owner}
+`;
+      text += `┃ ⚙️ *Prefix:* ${prefix}   *Mode:* ${mode}
+`;
+      text += `┃ ⏱️ *Uptime:* ${uptime}
+`;
+      text += `┃ 💾 *Free RAM:* ${freeMem}
+`;
+      text += `┃ 🧩 *Commands:* ${totalCmds}  ·  *Plugins:* ${totalPlugins}  ·  *v${version}*
+`;
+      text += `╰━━━━━━━━━━━━━━━━━━━━
 
-      // ── Categories ────────────────────────────────────────────────
+`;
+
+      // ── Categories: one block each, commands in a compact list ───
       for (const cat of Object.keys(CACHED_MENU).sort()) {
-        const cmds = CACHED_MENU[cat];
-        text += `*[ ${cat} ]*\n`;
-        text += `\`\`\`\n`;
-        cmds.forEach((cmd, i) => {
-          text += `${String(i + 1).padStart(2, '0')}. ${prefix}${cmd}\n`;
-        });
-        text += `\`\`\`\n\n`;
+        const cmds = [...new Set(CACHED_MENU[cat])].sort();
+        text += `${CATEGORY_ICONS[cat] || '✦'} *${cat}*  _(${cmds.length})_
+`;
+        text += cmds.map(cmd => `\`${prefix}${cmd}\``).join('  ') + `
+
+`;
       }
+      text += `💡 _Send an Instagram, YouTube, Pinterest, TikTok, Facebook or X link and I download it for you._`;
 
       // ── Image ─────────────────────────────────────────────────────
       const imageUrl = settings.menuImage;
