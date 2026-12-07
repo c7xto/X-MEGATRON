@@ -1,9 +1,5 @@
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
-
-const PLUGIN_DIR = __dirname;
-const EXT_PLUGIN_DIR = path.join(__dirname, "..", "database", "external_plugins");
 const DB_DIR = path.join(__dirname, "..", "database");
 const SETTINGS_FILE = path.join(DB_DIR, "settings.json");
 
@@ -25,11 +21,6 @@ const loadSettings = () => {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) }; }
   catch (e) { return DEFAULT_SETTINGS; }
 };
-
-function formatBytes(bytes) {
-  const gb = (bytes / (1024 ** 3)).toFixed(2);
-  return `${gb} GB`;
-}
 
 function formatUptime(seconds) {
   const d = Math.floor(seconds / 86400);
@@ -64,13 +55,11 @@ const MERGE = {
   CONVERTER: 'STICKER & CONVERT', UTILITY: 'TOOLS', MEDIA: 'TOOLS', INFO: 'TOOLS', MISC: 'TOOLS', BASIC: 'TOOLS',
 };
 
-// first clause only: "a | b" and "a. b" descriptions read badly in one line
-const firstPart = (t) => t.split(/ \| |\. /)[0];
-const short = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+const ORDER = ['DOWNLOAD', 'STICKER & CONVERT', 'GROUP', 'TOOLS', 'SETTINGS', 'OWNER'];
 
 const CATEGORY_ICONS = {
-  DOWNLOAD: '📥', 'STICKER & CONVERT': '🎨', SETTINGS: '⚙️', DOWNLOADER: '📥', GROUP: '👥', OWNER: '👑', CONVERTER: '🔄', MEDIA: '🎞️', FUN: '🎉',
-  TOOLS: '🛠️', UTILITY: '🛠️', SEARCH: '🔎', INFO: 'ℹ️', MISC: '✨', BASIC: '✨', AI: '🤖', SYSTEM: '⚙️',
+  DOWNLOAD: '📥', 'STICKER & CONVERT': '🎨', GROUP: '👥', TOOLS: '🛠️', SETTINGS: '⚙️', OWNER: '👑',
+  FUN: '🎉', SEARCH: '🔎', AI: '🤖', SYSTEM: '⚙️',
 };
 
 module.exports = {
@@ -80,56 +69,42 @@ module.exports = {
   async execute(sock, m, context) {
     try {
       const prefix = context.prefix || ".";
-      const mode = (process.env.MODE || "public").toUpperCase();
       const userName = m.pushName ? m.pushName.replace(/[\r\n]+/gm, "") : m.sender.split('@')[0];
 
       const settings  = loadSettings();
       const botName   = settings.botName;
-      const owner     = settings.owner;
       const uptime    = formatUptime(process.uptime());
-      const server    = os.platform().toUpperCase();
-      const freeMem   = formatBytes(os.freemem());
       const CACHED_MENU = buildMenuCache();
       const totalCmds = Object.values(CACHED_MENU).reduce((n, list) => n + list.reduce((k, p) => k + p.cmds.length, 0), 0);
 
-      const totalPlugins = (() => {
-        let count = 0;
-        const dirs = [PLUGIN_DIR, EXT_PLUGIN_DIR];
-        for (const dir of dirs) {
-          if (fs.existsSync(dir)) {
-            count += fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "menu.js").length;
-          }
-        }
-        return count;
-      })();
-
-      let version = "unknown";
-      try {
-        const vFile = path.join(__dirname, "..", "version.json");
-        if (fs.existsSync(vFile)) {
-          const v = JSON.parse(fs.readFileSync(vFile, "utf8"));
-          version = v.version || version;
-        }
-      } catch {}
-
-      // ── Header ────────────────────────────────────────────────────
-      let text = `╭─ *${botName.toUpperCase()}* ─────────\n`;
-      text += `│ 👤 ${userName}   ⏱ ${uptime}   🧩 ${totalCmds} cmds\n`;
-      text += `│ ⚙️ Prefix ${prefix}  ·  ${mode}  ·  👑 ${owner}\n`;
-      text += `│ 💾 ${freeMem} free  ·  ${totalPlugins} plugins  ·  v${version}\n`;
-      text += `╰──────────────────\n\n`;
-
-      // ── Sections: one line per plugin, its commands and what it does ─
-      for (const cat of Object.keys(CACHED_MENU).sort()) {
-        text += `*${CATEGORY_ICONS[cat] || '✦'} ${cat}*\n`;
-        const list = [...CACHED_MENU[cat]].sort((x, y) => x.cmds[0].localeCompare(y.cmds[0]));
-        for (const { cmds, desc } of list) {
-          const names = cmds.slice(0, 3).map(c => `${prefix}${c}`).join(' · ') + (cmds.length > 3 ? ' …' : '');
-          text += `› ${names}${desc ? ` – ${short(firstPart(desc), 42)}` : ''}\n`;
-        }
-        text += `\n`;
+      // ── .help <command>: what one command does ───────────────────
+      const ask = (context.args?.[0] || "").replace(/^[.!#/]/, "").toLowerCase();
+      if (ask) {
+        const p = global.pluginLoader?.map.get(ask);
+        const info = p
+          ? `*${prefix}${ask}*\n> ${p.desc || p.description || "No description"}` +
+            (p.usage ? `\n\n*Usage:* ${p.usage}` : "") +
+            ([].concat(p.command).length > 1 ? `\n*Also:* ${[].concat(p.command).filter(c => c !== ask).map(c => prefix + c).join(" ")}` : "")
+          : `_No command called ${prefix}${ask}. Send ${prefix}menu to see them all._`;
+        return sock.sendMessage(m.chat, { text: info }, { quoted: m });
       }
-      text += `💡 _Paste any Instagram, YouTube, Pinterest, TikTok, Facebook or X link and I'll download it._`;
+
+      // ── Header: WhatsApp's own quote bar and inline code, no box art ─
+      let text = `*⚡ ${botName}*\n`;
+      text += `> Hi ${userName} · up ${uptime} · ${totalCmds} commands\n\n`;
+
+      // owner-only sections stay out of everyone else's menu
+      const hidden = context.isOwner ? [] : ["OWNER", "SETTINGS"];
+      const cats = Object.keys(CACHED_MENU).filter(c => !hidden.includes(c))
+        .sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+      for (const cat of cats) {
+        const title = cat.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+        const cmds = [...new Set(CACHED_MENU[cat].flatMap(p => p.cmds))].sort();
+        text += `*${CATEGORY_ICONS[cat] || '✦'} ${title}*\n`;
+        text += cmds.map(c => `\`${prefix}${c}\``).join(" ") + `\n\n`;
+      }
+      text += `_Type ${prefix}help song to see how a command works._\n`;
+      text += `_Paste any Instagram, YouTube, TikTok or Pinterest link and I'll download it._`;
 
       // ── Image ─────────────────────────────────────────────────────
       const imageUrl = settings.menuImage;
