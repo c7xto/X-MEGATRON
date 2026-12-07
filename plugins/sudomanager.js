@@ -34,6 +34,14 @@ const writeSudo = (list) => {
   fs.writeFileSync(SUDO_FILE, JSON.stringify(list, null, 2));
 };
 
+// Store by LID (what Baileys sends as sender); show by phone number.
+const lids = (sock) => sock.signalRepository?.lidMapping;
+const toLid = async (sock, jid) => jid.endsWith('@lid') ? jid
+  : normalizeJid((await lids(sock)?.getLIDForPN(jid).catch(() => null)) || jid);
+const toPhone = async (sock, jid) => !jid.endsWith('@lid') ? jid
+  : normalizeJid((await lids(sock)?.getPNForLID(jid).catch(() => null)) || jid);
+const tag = (jid) => '@' + extractDigits(jid);
+
 const jidMatchesSuffix = (a, b) => {
   const da = extractDigits(a);
   const db = extractDigits(b);
@@ -42,7 +50,7 @@ const jidMatchesSuffix = (a, b) => {
 };
 
 module.exports = {
-  command: ['setsudo', 'delsudo', 'listsudo'],
+  command: ['setsudo', 'delsudo', 'listsudo', 'getsudo'],
   desc: 'Add, remove or list sudo users',
   owner: true,
   category: 'owner',
@@ -59,9 +67,10 @@ module.exports = {
         );
       }
 
-      target = normalizeJid(target);
+      target = await toLid(sock, normalizeJid(target));
+      const phone = await toPhone(sock, target);
 
-      if (jidMatchesSuffix(target, sock.user?.id || '')) {
+      if ([sock.user?.id, sock.user?.lid].some((b) => jidMatchesSuffix(target, b || ''))) {
         return m.reply('_❌ Cannot add the bot itself as sudo_');
       }
 
@@ -72,13 +81,13 @@ module.exports = {
       const list = readSudo();
 
       if (list.some((e) => jidMatchesSuffix(e, target))) {
-        return m.reply(`_❌ @${extractDigits(target)} is already in the sudo list_`);
+        return sock.sendMessage(m.chat, { text: `_❌ ${tag(phone)} is already in the sudo list_`, mentions: [phone] }, { quoted: m });
       }
 
       list.push(target);
       writeSudo(list);
 
-      return m.reply(`_✅ Successfully added @${extractDigits(target)} as sudo_`);
+      return sock.sendMessage(m.chat, { text: `_✅ Added ${tag(phone)} as sudo_`, mentions: [phone] }, { quoted: m });
     }
 
     if (command === 'delsudo') {
@@ -91,33 +100,33 @@ module.exports = {
       }
 
       target = normalizeJid(target);
+      const both = [await toLid(sock, target), await toPhone(sock, target)];
+      const phone = both[1];
 
       const list = readSudo();
-      const index = list.findIndex((e) => jidMatchesSuffix(e, target));
+      const index = list.findIndex((e) => both.some((t) => jidMatchesSuffix(e, t)));
 
       if (index === -1) {
-        return m.reply(`_❌ @${extractDigits(target)} is not in the sudo list_`);
+        return sock.sendMessage(m.chat, { text: `_❌ ${tag(phone)} is not in the sudo list_`, mentions: [phone] }, { quoted: m });
       }
 
       list.splice(index, 1);
       writeSudo(list);
 
-      return m.reply(`_✅ Successfully removed @${extractDigits(target)} from sudo_`);
+      return sock.sendMessage(m.chat, { text: `_✅ Removed ${tag(phone)} from sudo_`, mentions: [phone] }, { quoted: m });
     }
 
-    if (command === 'listsudo') {
+    if (command === 'listsudo' || command === 'getsudo') {
       const list = readSudo();
 
       if (!list.length) {
         return m.reply('_📋 Sudo list is empty_');
       }
 
-      let txt = '*------「 LIST SUDO 」------*\n\n';
-      list.forEach((jid, i) => {
-        txt += `${i + 1}. @${extractDigits(jid)}\n`;
-      });
+      const phones = await Promise.all(list.map((jid) => toPhone(sock, jid)));
+      const txt = '*SUDO USERS*\n\n' + phones.map((p, i) => `${i + 1}. ${tag(p)}`).join('\n');
 
-      return m.reply(txt);
+      return sock.sendMessage(m.chat, { text: txt, mentions: phones }, { quoted: m });
     }
   },
 };
