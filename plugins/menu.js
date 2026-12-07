@@ -55,6 +55,16 @@ const MERGE = {
   CONVERTER: 'STICKER & CONVERT', UTILITY: 'TOOLS', MEDIA: 'TOOLS', INFO: 'TOOLS', MISC: 'TOOLS', BASIC: 'TOOLS',
 };
 
+// shown on top of the menu; drop entries once they are old news
+const NEW_CMDS = [
+  ['tr', 'reply to translate to English'],
+  ['remind', '30m call mom'],
+  ['warn', 'reply or @tag; 3 = removed'],
+  ['antispam', 'on / off'],
+  ['carrier', '+91… number details'],
+  ['dl', 'reply to any link to download'],
+];
+
 const ORDER = ['DOWNLOAD', 'STICKER & CONVERT', 'GROUP', 'TOOLS', 'SETTINGS', 'OWNER'];
 
 const CATEGORY_ICONS = {
@@ -93,6 +103,12 @@ module.exports = {
       let text = `*⚡ ${botName.toUpperCase()}*\n`;
       text += `> 👤 ${userName}  ·  ⏱ ${uptime}  ·  🧩 ${totalCmds}\n\n`;
 
+      // the newest commands first, with a hint, so people find them
+      const fresh = NEW_CMDS.filter(([c]) => global.pluginLoader?.map.has(c));
+      if (fresh.length) {
+        text += `┌─ ✨ *NEW*\n` + fresh.map(([c, hint]) => `│ ${prefix}${c} · _${hint}_`).join("\n") + `\n└──────────\n\n`;
+      }
+
       // owner-only sections stay out of everyone else's menu
       const hidden = context.isOwner ? [] : ["OWNER", "SETTINGS"];
       const cats = Object.keys(CACHED_MENU).filter(c => !hidden.includes(c))
@@ -104,7 +120,7 @@ module.exports = {
         text += cmds.map(c => `│ ${prefix}${c}`).join("\n") + `\n└──────────\n\n`;
       }
       text += `_Type ${prefix}help song to see how a command works._\n`;
-      text += `_Paste any Instagram, YouTube, TikTok or Pinterest link and I'll download it._`;
+      text += `_Paste any Instagram, YouTube, TikTok, Facebook, X or Pinterest link and I'll download it._`;
 
       // ── Image ─────────────────────────────────────────────────────
       const imageUrl = settings.menuImage;
