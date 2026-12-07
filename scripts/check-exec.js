@@ -202,58 +202,22 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
         if (mentioned) m.mentionedJid = mentioned;
         const out = [];
         m.reply = async (t) => { out.push(t); };
+        sock.sendMessage = async (j, c) => { out.push(c.text); return {}; };
         await sudo.execute(sock, m, { command: cmd, args: text ? text.split(' ') : [], text, prefix: '.', sender: m.sender });
         return out[0];
       };
       assert(/Cannot add the bot/.test(await run('setsudo', '15550001111')), 'bot number rejected even though sock.user.id has a device id');
-      assert(/Successfully added/.test(await run('setsudo', '971501234567')));
+      assert(/Added/.test(await run('setsudo', '971501234567')));
       assert(/already in the sudo list/.test(await run('setsudo', '971501234567')));
-      assert(/Successfully added/.test(await run('setsudo', '441501234567')), 'different country, same last 10 digits is a different person');
-      assert(/Successfully added/.test(await run('setsudo', '', null, ['77001@lid'])), 'reads m.mentionedJid');
+      assert(/Added/.test(await run('setsudo', '441501234567')), 'different country, same last 10 digits is a different person');
+      assert(/Added/.test(await run('setsudo', '', null, ['77001@lid'])), 'reads m.mentionedJid');
       assert.strictEqual(JSON.parse(fs.readFileSync(f, 'utf8')).length, 3);
       assert(/not in the sudo list/.test(await run('delsudo', '501234567')), 'delsudo needs the full number');
-      assert(/Successfully removed/.test(await run('delsudo', '441501234567')));
+      assert(/Removed/.test(await run('delsudo', '441501234567')));
       assert.deepStrictEqual(JSON.parse(fs.readFileSync(f, 'utf8')), ['971501234567@s.whatsapp.net', '77001@lid']);
     } finally {
       if (saved) fs.writeFileSync(f, saved); else fs.rmSync(f, { force: true });
     }
-  }
-
-  // media.js: link taken from args or the replied text; big files go as document / link (axios stubbed, no network)
-  {
-    const axios = require('axios');
-    const realGet = axios.get, realHead = axios.head;
-    const MB = 1024 * 1024;
-    const lens = { 'http://cdn/small.mp4': 2 * MB, 'http://cdn/mid.mp4': 30 * MB, 'http://cdn/big.mp4': 80 * MB };
-    let apiUrl;
-    axios.head = async (u) => ({ headers: { 'content-length': String(lens[u] || '') } });
-    axios.get = async (u, o) => {
-      apiUrl = o.params.url;
-      return { data: u.endsWith('/api/download/instagram') ? { success: true, result: { download: 'http://cdn/small.mp4', media: [{ type: 'video', download: 'http://cdn/small.mp4' }, { type: 'video', download: 'http://cdn/mid.mp4' }] } }
-        : { success: true, videos: { hd: { url: 'http://cdn/big.mp4' } } } };
-    };
-    try {
-      const media = require('../plugins/media');
-      sock = mkSock(meta);
-      sock.sendMessage = async (j, c) => { sock.sent.push(c); return {}; };
-      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.insta', { from: '2222222222@s.whatsapp.net', message: { conversation: 'look https://instagram.com/p/abc/ nice' } });
-      ctx = mkCtx(sock, m, { command: 'insta' });
-      await media.execute(sock, m, ctx);
-      assert.strictEqual(apiUrl, 'https://instagram.com/p/abc/', 'url taken from the replied text');
-      const out = sock.sent.filter(c => !c.react);
-      assert(out[0].video && out[0].video.url === 'http://cdn/small.mp4', 'small video inline');
-      assert(out[1].document && !out[1].video, '30 MB goes as a document');
-
-      sock.sent.length = 0;
-      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.fb https://fb.watch/x');
-      await media.execute(sock, m, mkCtx(sock, m, { command: 'fb', text: 'https://fb.watch/x', args: ['https://fb.watch/x'] }));
-      assert(/open the link/.test(sock.sent.find(c => c.text).text), '80 MB is replied as a link');
-
-      m = msg(sock, '111@g.us', '1111111111@s.whatsapp.net', '.insta nonsense');
-      ctx = mkCtx(sock, m, { command: 'insta', text: 'nonsense', args: ['nonsense'] });
-      await media.execute(sock, m, ctx);
-      assert(/usage/.test(ctx.replies[0]), 'no link -> usage');
-    } finally { axios.get = realGet; axios.head = realHead; }
   }
 
   // spotify: mp3 is streamed to a temp file with a cap (stub API + loopback file server, no external hosts)

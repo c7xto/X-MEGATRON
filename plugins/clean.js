@@ -1,168 +1,68 @@
 'use strict';
-
+// Temp-file cleanup. Runs by itself every 3 hours (files older than 30 min, so nothing in use is touched);
+// the owner can still run it now with .clean.
 const fs = require('fs');
 const path = require('path');
 
-const TMP_DIR = path.join(__dirname, '..', 'database', 'tmp');
-const CACHE_DIR = path.join(__dirname, '..', 'cache');
+const ROOT = path.join(__dirname, '..');
+const DAY = 24 * 60 * 60 * 1000;
+// [folder, min age in ms (null = the sweep's age), only these file names]
+const TARGETS = [
+  [path.join(ROOT, 'database', 'tmp'), null],
+  [path.join(ROOT, 'temp'), null],
+  [path.join(ROOT, 'database', 'ffmpeg_cache'), null],
+  [path.join(ROOT, 'node_modules', '.cache'), null],
+  [path.join(ROOT, 'logs'), DAY, /\.log$/],
+];
+
+// delete old files under dir (recursively) and the folders left empty; returns { count, bytes }
+function sweepDir(dir, minAge, only, out, top = true) {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    try {
+      if (e.isDirectory()) {
+        sweepDir(p, minAge, only, out, false);
+        continue;
+      }
+      if (only && !only.test(e.name)) continue;
+      const st = fs.statSync(p);
+      if (Date.now() - st.mtimeMs < minAge) continue;
+      fs.unlinkSync(p);
+      out.count++; out.bytes += st.size;
+    } catch (_) {}
+  }
+  if (!top) { try { fs.rmdirSync(dir); } catch (_) {} }   // only succeeds when empty
+  return out;
+}
+
+function sweep(minAge) {
+  const out = { count: 0, bytes: 0 };
+  for (const [dir, age, only] of TARGETS) sweepDir(dir, age ?? minAge, only, out);
+  return out;
+}
+
+// one timer, even after .reload re-requires this file
+clearInterval(global.__zevCleanTimer);
+global.__zevCleanTimer = setInterval(() => {
+  const r = sweep(30 * 60 * 1000);
+  if (r.count) console.log(`[clean] removed ${r.count} temp files (${(r.bytes / 1048576).toFixed(1)} MB)`);
+}, 3 * 60 * 60 * 1000);
+global.__zevCleanTimer.unref?.();
 
 module.exports = {
   command: ['clean', 'cleaner', 'cleanup'],
   category: 'owner',
-  desc: 'Clean temporary and unused files',
+  desc: 'Clean temp files now (also runs by itself every 3 hours)',
   usage: '.clean',
+  owner: true,
+  sweep,
 
-  async execute(sock, m, { reply, isOwner }) {
-    if (!isOwner) return reply('_Owner only_');
-    
-    await sock.sendMessage(m.chat, { react: { text: '🧹', key: m.key } });
-    
-    let deletedCount = 0;
-    let totalSize = 0;
-    const results = [];
-    
-    // 1. Clean temp directory (database/tmp)
-    if (fs.existsSync(TMP_DIR)) {
-      let count = 0;
-      let size = 0;
-      const files = fs.readdirSync(TMP_DIR);
-      
-      for (const file of files) {
-        const filePath = path.join(TMP_DIR, file);
-        try {
-          const stats = fs.statSync(filePath);
-          size += stats.size;
-          fs.unlinkSync(filePath);
-          count++;
-        } catch (_) {}
-      }
-      
-      if (count > 0) {
-        deletedCount += count;
-        totalSize += size;
-        results.push(`_Temp files: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
-      }
-    }
-    
-    // 3. Clean empty directories
-    const cleanEmptyDirs = (dir) => {
-      if (!fs.existsSync(dir)) return;
-      const files = fs.readdirSync(dir);
-      if (files.length === 0) {
-        try {
-          fs.rmdirSync(dir);
-          results.push(`_Removed empty folder: ${path.basename(dir)}_`);
-        } catch (_) {}
-      } else {
-        for (const file of files) {
-          const filePath = path.join(dir, file);
-          if (fs.statSync(filePath).isDirectory()) {
-            cleanEmptyDirs(filePath);
-          }
-        }
-      }
-    };
-    cleanEmptyDirs(TMP_DIR);
-    
-    // 4. Clean log files older than 1 day
-    const LOG_DIR = path.join(__dirname, '..', 'logs');
-    if (fs.existsSync(LOG_DIR)) {
-      let count = 0;
-      let size = 0;
-      const now = Date.now();
-      const files = fs.readdirSync(LOG_DIR);
-      
-      for (const file of files) {
-        if (file.endsWith('.log')) {
-          const filePath = path.join(LOG_DIR, file);
-          try {
-            const stats = fs.statSync(filePath);
-            if (now - stats.mtimeMs > 24 * 60 * 60 * 1000) {
-              size += stats.size;
-              fs.unlinkSync(filePath);
-              count++;
-            }
-          } catch (_) {}
-        }
-      }
-      
-      if (count > 0) {
-        deletedCount += count;
-        totalSize += size;
-        results.push(`_Old logs: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
-      }
-    }
-    
-    // 5. Clean node_modules .cache if exists
-    const NPM_CACHE = path.join(__dirname, '..', 'node_modules', '.cache');
-    if (fs.existsSync(NPM_CACHE)) {
-      let count = 0;
-      let size = 0;
-      
-      const deleteFolder = (folderPath) => {
-        if (fs.existsSync(folderPath)) {
-          const files = fs.readdirSync(folderPath);
-          for (const file of files) {
-            const filePath = path.join(folderPath, file);
-            try {
-              const stats = fs.statSync(filePath);
-              if (stats.isDirectory()) {
-                deleteFolder(filePath);
-              } else {
-                size += stats.size;
-                fs.unlinkSync(filePath);
-                count++;
-              }
-            } catch (_) {}
-          }
-          try { fs.rmdirSync(folderPath); } catch (_) {}
-        }
-      };
-      
-      deleteFolder(NPM_CACHE);
-      
-      if (count > 0) {
-        deletedCount += count;
-        totalSize += size;
-        results.push(`_Cache files: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
-      }
-    }
-    
-    // 6. Clean FFmpeg thumbnails cache
-    const FFMPEG_CACHE = path.join(__dirname, '..', 'database', 'ffmpeg_cache');
-    if (fs.existsSync(FFMPEG_CACHE)) {
-      let count = 0;
-      let size = 0;
-      const files = fs.readdirSync(FFMPEG_CACHE);
-      
-      for (const file of files) {
-        const filePath = path.join(FFMPEG_CACHE, file);
-        try {
-          const stats = fs.statSync(filePath);
-          size += stats.size;
-          fs.unlinkSync(filePath);
-          count++;
-        } catch (_) {}
-      }
-      
-      if (count > 0) {
-        deletedCount += count;
-        totalSize += size;
-        results.push(`_FFmpeg cache: ${count} (${(size / 1024 / 1024).toFixed(2)} MB)_`);
-      }
-    }
-    
-    // Prepare response
-    let response = '';
-    
-    if (deletedCount === 0) {
-      response = '_No files to clean_';
-    } else {
-      response = `_Cleaned ${deletedCount} files_\n_Freed ${(totalSize / 1024 / 1024).toFixed(2)} MB_\n\n`;
-      response += results.slice(0, 5).join('\n');
-    }
-    
-    await sock.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
-    return reply(response);
+  async execute(sock, m, { reply }) {
+    const r = sweep(10 * 60 * 1000);
+    return reply(r.count
+      ? `_Cleaned ${r.count} files, freed ${(r.bytes / 1048576).toFixed(2)} MB_`
+      : '_Nothing to clean_');
   }
 };

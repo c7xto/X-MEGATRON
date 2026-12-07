@@ -1,12 +1,12 @@
 'use strict';
-// Anti-link for groups: a link from a non-admin is deleted and its sender warned; 3 warnings = removed.
+// Anti-link for groups: a link from a non-admin is deleted and its sender warned (shared .warn count); 3 warnings = removed.
 // Turned on per group by an admin or the owner: .antilink on | off. The bot must be a group admin.
 const fs   = require('fs');
 const path = require('path');
 const isAdmin = require('../library/isAdmin');
+const { addWarn } = require('./warn');
 
 const DB = path.join(__dirname, '..', 'database', 'antilink.json');
-const MAX_WARN = 3;
 const LINK = /(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|me|ly|io|co|in|link|xyz|app|gg)\/\S*/i;
 
 // a link flood must not cost one metadata query and one warning per message
@@ -24,7 +24,7 @@ const adminState = async (sock, chat, sender) => {
   return value;
 };
 
-const load = () => { try { return JSON.parse(fs.readFileSync(DB, 'utf8')); } catch (_) { return { on: [], warns: {} }; } };
+const load = () => { try { return JSON.parse(fs.readFileSync(DB, 'utf8')); } catch (_) { return { on: [] }; } };
 const save = (d) => { fs.mkdirSync(path.dirname(DB), { recursive: true }); fs.writeFileSync(DB, JSON.stringify(d, null, 2)); };
 const antilinkOn = (chat) => load().on.includes(chat);
 
@@ -44,7 +44,7 @@ module.exports = {
     const d = load();
     const arg = (ctx.args[0] || '').toLowerCase();
     if (arg === 'on' && !d.on.includes(m.chat)) d.on.push(m.chat);
-    if (arg === 'off') { d.on = d.on.filter(c => c !== m.chat); delete d.warns[m.chat]; }
+    if (arg === 'off') d.on = d.on.filter(c => c !== m.chat);
     if (arg === 'on' || arg === 'off') save(d);
     return ctx.reply(`_Anti-link is *${d.on.includes(m.chat) ? 'ON' : 'OFF'}* in this group_`);
   },
@@ -61,22 +61,6 @@ module.exports = {
     lastWarn.set(key, Date.now());
     if (lastWarn.size > 2000) lastWarn.delete(lastWarn.keys().next().value);
 
-    const d = load();
-    const warns = (d.warns[m.chat] ||= {});
-    warns[m.sender] = (warns[m.sender] || 0) + 1;
-    const n = warns[m.sender];
-    const tag = `@${m.sender.split('@')[0]}`;
-    if (n >= MAX_WARN) {
-      delete warns[m.sender];
-      save(d);
-      kicked.set(key, Date.now());
-      const res = await sock.groupParticipantsUpdate(m.chat, [m.sender], 'remove');
-      if (String(res?.[0]?.status) === '200') {
-        await sock.sendMessage(m.chat, { text: `🚫 ${tag} removed: ${MAX_WARN} link warnings`, mentions: [m.sender] });
-      }
-    } else {
-      save(d);
-      await sock.sendMessage(m.chat, { text: `⚠️ ${tag} links are not allowed here (warning ${n}/${MAX_WARN})`, mentions: [m.sender] });
-    }
+    if (!(await addWarn(sock, m.chat, m.sender, 'links are not allowed here'))) kicked.set(key, Date.now());
   }
 };

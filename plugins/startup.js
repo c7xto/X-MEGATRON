@@ -3,6 +3,7 @@ const path = require('path');
 
 module.exports = {
   async execute(sock) {
+    global.zevSock = sock;   // reminders (remind.js) send with the live socket
     try {
       const pluginDir  = path.join(__dirname);
       const files      = fs.readdirSync(pluginDir).filter(f => f.endsWith('.js') && f !== 'startup.js');

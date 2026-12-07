@@ -42,21 +42,57 @@ const last = new Map();   // sender -> last auto-download time
 
 const withTimeout = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), TIMEOUT))]);
 
+// one download: fetch the media for a link and send it back (used by auto-download and the .dl commands)
+async function run(sock, m, link) {
+  busy.add(m.chat);
+  const react = (e) => sock.sendMessage(m.chat, { react: { text: e, key: m.key } }).catch(() => {});
+  try {
+    await react('⏳');
+    await withTimeout((async () => {
+      const params = link.route === 'ytmp4' ? { url: link.url, format: '480p' } : link.route ? { url: link.url } : { url: link.url, type: 'mp4' };
+      const result = await fetchMedia(link.route, params);
+      for (const item of mediaItems(result).slice(0, MAX_ITEMS)) {
+        // unknown size: send the link rather than an uncapped inline download
+        const size = await remoteSize(item.url);
+        if (!size) await sock.sendMessage(m.chat, { text: item.url }, { quoted: m });
+        else await sendRemote(sock, m, item.kind, item.url);
+      }
+    })());
+    await react('✅');
+    return true;
+  } catch (e) {
+    console.error('autodl error:', e?.stack || e);
+    await react('❌');
+    return false;
+  } finally {
+    busy.delete(m.chat);
+  }
+}
+
 module.exports = {
-  command:  ['autodl'],
+  // .insta / .fb / .pin / .dl: download a link on request (replaces the old media.js); .autodl on|off: owner switch
+  command:  ['autodl', 'dl', 'insta', 'pin', 'pinterest', 'fb', 'facebook'],
   category: 'downloader',
-  desc:     'Auto-download links in this chat: .autodl on | off',
-  usage:    '.autodl on  |  .autodl off',
-  owner:    true,
+  desc:     'Download Instagram, Facebook, Pinterest, TikTok, X, YouTube links. Links are also auto-downloaded.',
+  usage:    '.dl <url> (or reply to a link)  |  .autodl on / off',
   findLink,
 
   async execute(sock, m, ctx) {
-    const d = load();
-    const arg = (ctx.args[0] || '').toLowerCase();
-    if (arg === 'off' && !d.off.includes(m.chat)) d.off.push(m.chat);
-    if (arg === 'on') d.off = d.off.filter(c => c !== m.chat);
-    if (arg === 'on' || arg === 'off') save(d);
-    return ctx.reply(`_Auto-download is *${d.off.includes(m.chat) ? 'OFF' : 'ON'}* in this chat_`);
+    if (ctx.command === 'autodl') {
+      if (!ctx.isOwner) return ctx.reply('_Owner only_');
+      const d = load();
+      const arg = (ctx.args[0] || '').toLowerCase();
+      if (arg === 'off' && !d.off.includes(m.chat)) d.off.push(m.chat);
+      if (arg === 'on') d.off = d.off.filter(c => c !== m.chat);
+      if (arg === 'on' || arg === 'off') save(d);
+      return ctx.reply(`_Auto-download is *${d.off.includes(m.chat) ? 'OFF' : 'ON'}* in this chat_`);
+    }
+    const src = ctx.args.length ? ctx.args.join(' ') : (m.quoted?.body || '');
+    const url = src.match(/https?:\/\/\S+/)?.[0];
+    if (!url) return ctx.reply(`_usage: .${ctx.command} <url>  or reply to a message with the link_`);
+    if (busy.has(m.chat) || busy.size >= MAX_ACTIVE) return ctx.reply('_A download is already running, try again in a moment_');
+    const ok = await run(sock, m, findLink(url) || { url, route: '' });
+    if (!ok) return ctx.reply('_Could not download that link. It may be private or not supported._');
   },
 
   async handleText(sock, m, ctx) {
@@ -68,31 +104,6 @@ module.exports = {
     if (Date.now() - (last.get(m.sender) || 0) < COOLDOWN) return;
     last.set(m.sender, Date.now());
     if (last.size > 1000) last.delete(last.keys().next().value);
-
-    busy.add(m.chat);
-    const react = (e) => sock.sendMessage(m.chat, { react: { text: e, key: m.key } }).catch(() => {});
-    try {
-      await react('⏳');
-      await withTimeout((async () => {
-        const params = link.route === 'ytmp4' ? { url: link.url, format: '480p' } : link.route ? { url: link.url } : { url: link.url, type: 'mp4' };
-        const result = await fetchMedia(link.route, params);
-        for (const item of mediaItems(result).slice(0, MAX_ITEMS)) {
-          // unknown size: send the link rather than an uncapped inline download
-          const size = await remoteSize(item.url);
-          const sent = !size ? await sock.sendMessage(m.chat, { text: item.url }, { quoted: m })
-            : await sendRemote(sock, m, item.kind, item.url);
-          // debug: carousel photos reported missing though the send resolved
-          const msg = sent?.message || {};
-          console.log('autodl sent', item.kind, size, m.chat, sent?.key?.id, Object.keys(msg).join(','),
-            msg.imageMessage ? `${msg.imageMessage.mimetype} ${msg.imageMessage.width}x${msg.imageMessage.height} thumb=${msg.imageMessage.jpegThumbnail?.length}` : '');
-        }
-      })());
-      await react('✅');
-    } catch (e) {
-      console.error('autodl error:', e?.stack || e);
-      await react('❌');
-    } finally {
-      busy.delete(m.chat);
-    }
+    await run(sock, m, link);
   }
 };

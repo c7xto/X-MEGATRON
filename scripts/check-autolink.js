@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DB = path.join(__dirname, '..', 'database');
-for (const f of ['autodl.json', 'antilink.json']) { try { fs.renameSync(path.join(DB, f), path.join(DB, f + '.bak')); } catch (_) {} }
+for (const f of ['autodl.json', 'antilink.json', 'warns.json']) { try { fs.renameSync(path.join(DB, f), path.join(DB, f + '.bak')); } catch (_) {} }
 
 // stub the group admin lookup before the plugins load it
 const isAdminPath = require.resolve('../library/isAdmin');
@@ -52,11 +52,27 @@ Date.now = () => now;
 
     // owner turns it off in that chat
     sock = mkSock();
-    await autodl.execute(sock, msg('111@s.whatsapp.net', '.autodl off'), ctx({ args: ['off'] }));
+    await autodl.execute(sock, msg('111@s.whatsapp.net', '.autodl off'), ctx({ command: 'autodl', isOwner: true, args: ['off'] }));
     now += 31000;
     await autodl.handleText(sock, msg('111@s.whatsapp.net', 'https://youtu.be/dQw4w9WgXcQ'), ctx());
     assert.strictEqual(calls.length, 0, 'off: nothing downloaded');
-    await autodl.execute(sock, msg('111@s.whatsapp.net', '.autodl on'), ctx({ args: ['on'] }));
+    await autodl.execute(sock, msg('111@s.whatsapp.net', '.autodl on'), ctx({ command: 'autodl', isOwner: true, args: ['on'] }));
+
+    // .autodl is owner only
+    const said = [];
+    await autodl.execute(sock, msg('111@s.whatsapp.net', '.autodl off'), ctx({ command: 'autodl', args: ['off'], reply: async (t) => said.push(t) }));
+    assert(/Owner only/.test(said[0]), 'non-owner cannot switch autodl');
+
+    // .insta <link> downloads on request (old media.js); a reply to a link works too; no link -> usage
+    sock = mkSock();
+    await autodl.execute(sock, msg('111@s.whatsapp.net', '.insta https://www.instagram.com/p/xyz/'), ctx({ command: 'insta', args: ['https://www.instagram.com/p/xyz/'] }));
+    assert.deepStrictEqual(calls.pop(), ['instagram', { url: 'https://www.instagram.com/p/xyz/' }]);
+    const rm = msg('111@s.whatsapp.net', '.fb'); rm.quoted = { body: 'watch https://fb.watch/abc now' };
+    await autodl.execute(sock, rm, ctx({ command: 'fb' }));
+    assert.deepStrictEqual(calls.pop(), ['', { url: 'https://fb.watch/abc', type: 'mp4' }]);
+    said.length = 0;
+    await autodl.execute(sock, msg('111@s.whatsapp.net', '.dl'), ctx({ command: 'dl', reply: async (t) => said.push(t) }));
+    assert(/usage/.test(said[0]), 'no link -> usage');
 
     // anti-link: non-admin link deleted and warned; 3rd time removed
     const g = '999@g.us';
@@ -64,7 +80,7 @@ Date.now = () => now;
     await antilink.execute(sock, msg(g, '.antilink on'), ctx({ isOwner: true, args: ['on'] }));
     for (let i = 1; i <= 3; i++) { await antilink.groupFilter(sock, msg(g, 'join https://chat.whatsapp.com/abc'), ctx()); now += 11000; }
     assert.strictEqual(sock.sent.filter(c => c.delete).length, 3, 'three deletes');
-    assert(sock.sent.some(c => /warning 2\/3/.test(c.text || '')), 'warning count shown');
+    assert(sock.sent.some(c => /warned: links .*\(2\/3\)/.test(c.text || '')), 'warning count shown');
     assert.deepStrictEqual(sock.removed, [['555@lid', 'remove']], 'removed at 3');
     assert(sock.sent.some(c => /removed/.test(c.text || '')), 'removal announced');
 
@@ -90,6 +106,32 @@ Date.now = () => now;
     await antilink.groupFilter(sock, msg(g, 'https://x.com/a', '444@lid'), ctx());
     assert.strictEqual(sock.sent.length, 0, 'bot not admin: no action');
 
+    // .warn / .unwarn / .warnings
+    const warn = require('../plugins/warn');
+    const wg = '321@g.us', said2 = [];
+    const wctx = (command, extra = {}) => ctx({ command, args: [], reply: async (t) => said2.push(t), ...extra });
+    const wmsg = (body, sender = '100@lid', quoted = '200@lid') => { const x = msg(wg, body, sender); x.quoted = quoted && { sender: quoted }; x.mentionedJid = []; return x; };
+    sock = mkSock(); sock.user = { id: '999:1@s.whatsapp.net' };
+    admins = { isSenderAdmin: false, isBotAdmin: true };
+    await warn.execute(sock, wmsg('.warn spam'), wctx('warn', { args: ['spam'] }));
+    assert(/Only group admins/.test(said2.pop()), 'non-admin cannot warn');
+    await warn.execute(sock, wmsg('.warn spam'), wctx('warn', { isOwner: true, args: ['spam'] }));
+    assert(sock.sent.some(c => /@200 warned: spam \(1\/3\)/.test(c.text || '')), 'first warning with reason');
+    await warn.execute(sock, wmsg('.warnings'), wctx('warnings'));
+    assert(/1\/3 warnings:\n1\. spam/.test(sock.sent.at(-1).text), '.warnings lists reasons');
+    await warn.execute(sock, wmsg('.unwarn'), wctx('unwarn', { isOwner: true }));
+    assert(/Removed one warning .*\(0\/3\)/.test(sock.sent.at(-1).text), 'unwarn');
+    for (let i = 0; i < 3; i++) await warn.execute(sock, wmsg('.warn'), wctx('warn', { isOwner: true }));
+    assert.deepStrictEqual(sock.removed, [['200@lid', 'remove']], 'removed at 3 warnings');
+    assert(/no warnings/i.test((await warn.execute(sock, wmsg('.warnings'), wctx('warnings')), sock.sent.at(-1).text)), 'count reset after removal');
+    await warn.execute(sock, wmsg('.warn', '100@lid', '999@s.whatsapp.net'), wctx('warn', { isOwner: true }));
+    assert(/warn myself/.test(said2.pop()), 'bot cannot be warned');
+    admins = { isSenderAdmin: true, isBotAdmin: true };
+    await warn.execute(sock, wmsg('.warn'), wctx('warn', { isOwner: true }));
+    assert(/Admins can't be warned/.test(said2.pop()), 'admins cannot be warned');
+    await warn.execute(sock, wmsg('.warn', '100@lid', null), wctx('warn'));
+    assert(/Reply to a message/.test(said2.pop()), 'no target -> how to use');
+
     // a command that throws answers with the raw error
     global.pluginLoader = undefined;
     const main = require('../main');
@@ -111,7 +153,7 @@ Date.now = () => now;
 
     console.log('check-autolink: all passed');
   } finally {
-    for (const f of ['autodl.json', 'antilink.json']) {
+    for (const f of ['autodl.json', 'antilink.json', 'warns.json']) {
       try { fs.unlinkSync(path.join(DB, f)); } catch (_) {}
       try { fs.renameSync(path.join(DB, f + '.bak'), path.join(DB, f)); } catch (_) {}
     }
