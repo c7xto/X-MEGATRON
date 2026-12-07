@@ -69,7 +69,8 @@ const sendRemote = async (sock, m, kind, url, caption) => {
   if (mode === 'document') {
     return sock.sendMessage(m.chat, { document: { url }, caption, mimetype, fileName }, { quoted: m });
   }
-  return sock.sendMessage(m.chat, { [kind]: { url }, caption, ...(kind === 'audio' ? { mimetype } : {}) }, { quoted: m });
+  // always set mimetype: on the server Baileys' own detection fails and WhatsApp drops media without one
+  return sock.sendMessage(m.chat, { [kind]: { url }, caption, mimetype }, { quoted: m });
 };
 
 module.exports = { MB, INLINE_MAX, DOC_MAX, sendMode, mediaSize, remoteSize, fetchToTemp, sendRemote };

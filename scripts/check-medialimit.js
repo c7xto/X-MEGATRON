@@ -54,7 +54,7 @@ server.listen(0, '127.0.0.1', async () => {
     const sock = { sendMessage: async (jid, c) => { sent.push(c); } };
     const m = { chat: '1@s.whatsapp.net' };
     await sendRemote(sock, m, 'video', base + '/small', 'cap');
-    assert(sent[0].video && sent[0].caption === 'cap');
+    assert(sent[0].video && sent[0].caption === 'cap' && sent[0].mimetype === 'video/mp4');
     await sendRemote(sock, m, 'video', base + '/doc', 'cap');
     assert(sent[1].document && sent[1].mimetype === 'video/mp4' && !sent[1].video);
     await sendRemote(sock, m, 'image', base + '/huge');
