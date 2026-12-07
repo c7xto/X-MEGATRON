@@ -26,7 +26,7 @@ Your session ID lands in your own chat ("Message yourself"). It starts with `zev
 
 ### 2. Fork this repo
 
-<a href="https://github.com/c7xto/X-MEGATRON/fork"><img src="https://img.shields.io/badge/fork%20this%20repo-120607?style=for-the-badge&logo=github&logoColor=ffcc1f" alt="Fork this repo"></a>
+<a href="https://github.com/c7xto/zev-whatsapp-bot/fork"><img src="https://img.shields.io/badge/fork%20this%20repo-120607?style=for-the-badge&logo=github&logoColor=ffcc1f" alt="Fork this repo"></a>
 
 ### 3. Deploy
 
@@ -56,7 +56,7 @@ Set at least `SESSION_ID` and `OWNER` (see [Settings](#%EF%B8%8F-settings)), the
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install nodejs -y
-git clone https://github.com/c7xto/X-MEGATRON && cd X-MEGATRON && npm install
+git clone https://github.com/c7xto/zev-whatsapp-bot && cd zev-whatsapp-bot && npm install
 printf 'SESSION_ID=zev~your_paste_id\nOWNER=your_number\nPREFIX=.\nMODE=public\n' > .env
 npm i -g pm2 && pm2 start ecosystem.config.js && pm2 save && pm2 startup
 ```
@@ -67,7 +67,7 @@ npm i -g pm2 && pm2 start ecosystem.config.js && pm2 save && pm2 startup
 <summary><b>Pterodactyl / private panel</b></summary>
 
 1. Create a server with the **Node.js** egg (Node 20 or newer).
-2. In the console: `git clone https://github.com/c7xto/X-MEGATRON .` then `npm install`.
+2. In the console: `git clone https://github.com/c7xto/zev-whatsapp-bot .` then `npm install`.
 3. Startup tab: start command `node index.js`, add `SESSION_ID` and `OWNER`.
 4. Press **Start**.
 
