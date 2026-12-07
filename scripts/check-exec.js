@@ -227,7 +227,7 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
     axios.head = async (u) => ({ headers: { 'content-length': String(lens[u] || '') } });
     axios.get = async (u, o) => {
       apiUrl = o.params.url;
-      return { data: u.endsWith('/insta') ? { success: true, caption: 'c', media: [{ type: 'video', url: 'http://cdn/small.mp4' }, { type: 'video', url: 'http://cdn/mid.mp4' }] }
+      return { data: u.endsWith('/api/download/instagram') ? { success: true, result: { download: 'http://cdn/small.mp4', media: [{ type: 'video', download: 'http://cdn/small.mp4' }, { type: 'video', download: 'http://cdn/mid.mp4' }] } }
         : { success: true, videos: { hd: { url: 'http://cdn/big.mp4' } } } };
     };
     try {
@@ -239,7 +239,7 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
       await media.execute(sock, m, ctx);
       assert.strictEqual(apiUrl, 'https://instagram.com/p/abc/', 'url taken from the replied text');
       const out = sock.sent.filter(c => !c.react);
-      assert(out[0].video && out[0].caption === 'c', 'small video inline with caption');
+      assert(out[0].video && out[0].video.url === 'http://cdn/small.mp4', 'small video inline');
       assert(out[1].document && !out[1].video, '30 MB goes as a document');
 
       sock.sent.length = 0;

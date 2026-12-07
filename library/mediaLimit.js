@@ -57,21 +57,19 @@ const fetchToTemp = async (url, ext, { maxBytes = DOC_MAX, timeout = 120000 } = 
   }
 };
 
-// Send an image/video from a URL honouring the rules above.
+const FILE_TYPES = { video: ['video/mp4', 'video.mp4'], image: ['image/jpeg', 'image.jpg'], audio: ['audio/mpeg', 'audio.mp3'] };
+
+// Send an image/video/audio from a URL honouring the rules above.
 const sendRemote = async (sock, m, kind, url, caption) => {
   const mode = sendMode(await remoteSize(url));
   if (mode === 'link') {
     return sock.sendMessage(m.chat, { text: `_too large to send here, open the link:_\n${url}` }, { quoted: m });
   }
+  const [mimetype, fileName] = FILE_TYPES[kind] || FILE_TYPES.image;
   if (mode === 'document') {
-    const isVideo = kind === 'video';
-    return sock.sendMessage(m.chat, {
-      document: { url }, caption,
-      mimetype: isVideo ? 'video/mp4' : 'image/jpeg',
-      fileName: isVideo ? 'video.mp4' : 'image.jpg'
-    }, { quoted: m });
+    return sock.sendMessage(m.chat, { document: { url }, caption, mimetype, fileName }, { quoted: m });
   }
-  return sock.sendMessage(m.chat, { [kind]: { url }, caption }, { quoted: m });
+  return sock.sendMessage(m.chat, { [kind]: { url }, caption, ...(kind === 'audio' ? { mimetype } : {}) }, { quoted: m });
 };
 
 module.exports = { MB, INLINE_MAX, DOC_MAX, sendMode, mediaSize, remoteSize, fetchToTemp, sendRemote };

@@ -1,7 +1,8 @@
 'use strict';
 const axios = require('axios');
 const { sendRemote } = require('../library/mediaLimit');
-const API_BASE = 'https://xeon-apis.onrender.com';
+const { fetchMedia, mediaItems } = require('../library/dlApi');
+const API_BASE = 'https://xeon-apis.onrender.com';   // Facebook only
 const react = (sock, m, emoji) =>
   sock.sendMessage(m.chat, { react: { text: emoji, key: m.key } }).catch(() => {});
 function getUrl(args, m) {
@@ -20,58 +21,10 @@ module.exports = {
     if (!url) return reply(`_usage: .${command} <url>  or reply to a message containing the URL_`);
     await react(sock, m, '⏳');
     try {
-      // ── INSTAGRAM ──────────────────────────────────────────────
-      if (command === 'insta') {
-        const { data } = await axios.get(`${API_BASE}/insta`, { params: { url }, timeout: 30000 });
-        if (!data?.success && !data?.status) {
-          await react(sock, m, '❌');
-          return reply(`_${data?.error || 'failed to fetch Instagram media'}_`);
-        }
-
-        const mediaItems = data.media || [];
-        if (!mediaItems.length) {
-          await react(sock, m, '❌');
-          return reply('_no media found in that Instagram link_');
-        }
-
-        const postCaption = data.caption || '';
-
-        // Single item → send with the real caption
-        if (mediaItems.length === 1) {
-          const item = mediaItems[0];
-          const isVideo = item.type === 'video';
-          await sendRemote(sock, m, isVideo ? 'video' : 'image', item.url, postCaption);
-        }
-        // Carousel (multiple items) → send each as its own message,
-        // caption only on the first one
-        else {
-          for (let i = 0; i < mediaItems.length; i++) {
-            const item = mediaItems[i];
-            const isVideo = item.type === 'video';
-            const cap = i === 0 ? postCaption : undefined;
-            await sendRemote(sock, m, isVideo ? 'video' : 'image', item.url, cap);
-          }
-        }
-
-        await react(sock, m, '✅');
-      }
-      // ── PINTEREST ──────────────────────────────────────────────
-      else if (command === 'pin' || command === 'pinterest') {
-        const { data } = await axios.get(`${API_BASE}/pin`, { params: { url }, timeout: 30000 });
-        if (!data?.success && !data?.status) {
-          await react(sock, m, '❌');
-          return reply('_failed to fetch Pinterest media_');
-        }
-        const videos = data.videos || [];
-        const images = data.images || [];
-        if (videos.length) {
-          await sendRemote(sock, m, 'video', videos[0]);
-        } else if (images.length) {
-          await sendRemote(sock, m, 'image', images[0]);
-        } else {
-          await react(sock, m, '❌');
-          return reply('_no media found in that Pinterest link_');
-        }
+      // ── INSTAGRAM / PINTEREST: our own API first, then Knightbot ──
+      if (command === 'insta' || command === 'pin' || command === 'pinterest') {
+        const result = await fetchMedia(command === 'insta' ? 'instagram' : 'pinterest', { url });
+        for (const item of mediaItems(result)) await sendRemote(sock, m, item.kind, item.url);
         await react(sock, m, '✅');
       }
       // ── FACEBOOK ───────────────────────────────────────────────
