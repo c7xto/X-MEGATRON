@@ -89,23 +89,19 @@ module.exports = {
         return sock.sendMessage(m.chat, { text: info }, { quoted: m });
       }
 
-      // ── Header: WhatsApp's own quote bar, no box art ──────────────
-      let text = `*⚡ ${botName.toUpperCase()}*\n\n`;
-      text += `> 👤 *User:* ${userName}\n`;
-      text += `> ⏱️ *Uptime:* ${uptime}\n`;
-      text += `> 🧩 *Commands:* ${totalCmds}\n`;
-      text += `> ⚙️ *Prefix:* ${prefix}  ·  *Mode:* ${(process.env.MODE || "public").toLowerCase()}\n\n`;
+      // ── Header: one quoted info line ──────────────────────────────
+      let text = `*⚡ ${botName.toUpperCase()}*\n`;
+      text += `> 👤 ${userName}  ·  ⏱ ${uptime}  ·  🧩 ${totalCmds}\n\n`;
 
       // owner-only sections stay out of everyone else's menu
       const hidden = context.isOwner ? [] : ["OWNER", "SETTINGS"];
       const cats = Object.keys(CACHED_MENU).filter(c => !hidden.includes(c))
         .sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
       for (const cat of cats) {
-        const title = cat.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
         const cmds = [...new Set(CACHED_MENU[cat].flatMap(p => p.cmds))].sort();
-        // one command per line reads cleaner than a wrapped row
-        text += `*${CATEGORY_ICONS[cat] || '✦'} ${title}*\n`;
-        text += cmds.map(c => `   ◦ ${prefix}${c}`).join("\n") + `\n\n`;
+        // a thin rail per section, one command per line
+        text += `┌─ ${CATEGORY_ICONS[cat] || '✦'} *${cat}*\n`;
+        text += cmds.map(c => `│ ${prefix}${c}`).join("\n") + `\n└──────────\n\n`;
       }
       text += `_Type ${prefix}help song to see how a command works._\n`;
       text += `_Paste any Instagram, YouTube, TikTok or Pinterest link and I'll download it._`;
