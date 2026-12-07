@@ -127,7 +127,7 @@ const msg = (sock, chat, participant, text, quoted) => smsg(sock, {
   assert(userCaption.includes('.sticker') && !userCaption.includes('.reload'), 'owner commands hidden from others');
   assert.strictEqual(require('../plugins/take'), takeBefore, 'plugins were not re-required');
   assert.strictEqual(global.__takeCleanTimer, timerBefore, 'take.js timer not re-created');
-  const cmdCount = Number(/(\d+) commands/.exec(caption)[1]);
+  const cmdCount = Number(/Commands:\* (\d+)/.exec(caption)[1]);
   assert(cmdCount > 50, 'command count ' + cmdCount);
   require('axios').get = axiosGet;
   delete global.pluginLoader;
