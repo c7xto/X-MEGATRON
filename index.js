@@ -84,7 +84,7 @@ const initSession = async (sessionDir) => {
 
   const credsFile = path.join(sessionDir, 'creds.json');
   if (!fs.existsSync(credsFile)) {
-    if (!envId.includes('~')) { log.error('SESSION_ID must be: xmegatron~pastebin_id'); process.exit(1); }
+    if (!envId.includes('~')) { log.error('SESSION_ID must be: zev~pastebin_id'); process.exit(1); }
     const pbId = envId.split('~').pop().trim();
     log.info('Downloading session...');
     try {

@@ -1,5 +1,5 @@
 /**
- * plugins/fancy.js — X-MEGATRON fancy text plugin
+ * plugins/fancy.js — Zev fancy text plugin
  * Command: .fancy <style> <text>
  * Owner/anyone can use (private + group)
  */
