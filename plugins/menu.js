@@ -1,14 +1,17 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
+const moment = require("moment-timezone");
 const DB_DIR = path.join(__dirname, "..", "database");
 const SETTINGS_FILE = path.join(DB_DIR, "settings.json");
-const MENU_VIDEO = path.join(__dirname, "..", "assets", "menu.mp4");
-// settings.json on existing installs still holds this old default, so treat it as "not customised"
+// menu picture; settings.json on existing installs still holds the old default, so that counts as "not customised"
+const DEFAULT_IMAGE = "https://files.catbox.moe/akl0sw.jpg";
 const OLD_DEFAULT_IMAGE = "https://files.catbox.moe/a6pqf1.jpg";
+const VERSION_FILE = path.join(__dirname, "..", "version.json");
 
 const DEFAULT_SETTINGS = {
   botName: "Zev Bot",
-  menuImage: "https://files.catbox.moe/a6pqf1.jpg",
+  menuImage: DEFAULT_IMAGE,
   owner: "COD-LUCAS"
 };
 
@@ -24,6 +27,21 @@ const loadSettings = () => {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")) }; }
   catch (e) { return DEFAULT_SETTINGS; }
 };
+
+// A-Z / a-z -> monospace math letters (𝚉𝚎𝚟 𝙱𝚘𝚝); everything else is left as is
+function mono(str) {
+  return [...String(str)].map(ch => {
+    const c = ch.codePointAt(0);
+    if (c >= 65 && c <= 90)  return String.fromCodePoint(0x1D670 + c - 65);
+    if (c >= 97 && c <= 122) return String.fromCodePoint(0x1D68A + c - 97);
+    return ch;
+  }).join("");
+}
+
+function botVersion() {
+  try { return JSON.parse(fs.readFileSync(VERSION_FILE, "utf8")).version || "-"; }
+  catch (e) { return "-"; }
+}
 
 function formatUptime(seconds) {
   const d = Math.floor(seconds / 86400);
@@ -92,9 +110,24 @@ module.exports = {
         return sock.sendMessage(m.chat, { text: info }, { quoted: m });
       }
 
-      // ── Header: one quoted info line ──────────────────────────────
-      let text = `*⚡ ${botName.toUpperCase()}*\n`;
-      text += `> 👤 ${userName}  ·  ⏱ ${uptime}  ·  🧩 ${totalCmds}\n\n`;
+      // ── Header: boxed info card ───────────────────────────────────
+      let text = `╭━━━〔 ${mono(botName)} 〕━━━╮\n`;
+      const now     = moment().tz(process.env.TZ || "Asia/Kolkata");
+      const mode    = (process.env.MODE || "public").toLowerCase();
+      const usedMB  = Math.round(process.memoryUsage().rss / 1024 / 1024);
+      const totalGB = (os.totalmem() / 1024 / 1024 / 1024).toFixed(0);
+      text += `┃ Owner    ›  ${settings.owner}\n`;
+      text += `┃ User     ›  ${userName}\n`;
+      text += `┃ Prefix   ›  ${prefix}\n`;
+      text += `┃ Mode     ›  ${mode}\n`;
+      text += `┃ Date     ›  ${now.format("DD/MM/YYYY")}\n`;
+      text += `┃ Time     ›  ${now.format("hh:mm:ss A")}\n`;
+      text += `┃ Uptime   ›  ${uptime}\n`;
+      text += `┃ RAM      ›  ${usedMB} MB / ${totalGB} GB\n`;
+      text += `┃ Platform ›  ${os.platform() === "linux" ? "Linux" : os.platform()}\n`;
+      text += `┃ Version  ›  ${botVersion()}\n`;
+      text += `┃ Cmds     ›  ${totalCmds}\n`;
+      text += `╰━━━━━━━━━━━━━━━━━╯\n\n`;
 
       // owner-only sections stay out of everyone else's menu
       const hidden = context.isOwner ? [] : ["OWNER", "SETTINGS"];
@@ -102,20 +135,15 @@ module.exports = {
         .sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
       for (const cat of cats) {
         const cmds = [...new Set(CACHED_MENU[cat].flatMap(p => p.cmds))].sort();
-        // a thin rail per section, one command per line
-        text += `┌─ ${CATEGORY_ICONS[cat] || '✦'} *${cat}*\n`;
-        text += cmds.map(c => `│ ${prefix}${c}`).join("\n") + `\n└──────────\n\n`;
+        // one tag per section, one command per line
+        text += `⟦ ${cat} ⟧\n`;
+        text += cmds.map(c => `  ⌲ ${prefix}${c}`).join("\n") + `\n\n`;
       }
       text += `_Type ${prefix}help song to see how a command works._\n`;
       text += `_Paste any Instagram, YouTube, TikTok, Facebook, X or Pinterest link and I'll download it._`;
 
-      // ── Animated Zev Bot banner, unless a custom menu image was set ─
-      const imageUrl = settings.menuImage;
-      if ((!imageUrl || imageUrl === OLD_DEFAULT_IMAGE) && fs.existsSync(MENU_VIDEO)) {
-        return sock.sendMessage(m.chat, { video: fs.readFileSync(MENU_VIDEO), mimetype: "video/mp4", gifPlayback: true, caption: text }, { quoted: m });
-      }
-
       // ── Image ─────────────────────────────────────────────────────
+      const imageUrl = (!settings.menuImage || settings.menuImage === OLD_DEFAULT_IMAGE) ? DEFAULT_IMAGE : settings.menuImage;
       let imageBuffer;
 
       if (imageUrl && imageUrl.startsWith('http')) {
@@ -124,10 +152,10 @@ module.exports = {
           const response = await axios.get(imageUrl, { responseType: 'arraybuffer', timeout: 10000 });
           imageBuffer = Buffer.from(response.data);
         } catch (e) {
-          imageBuffer = { url: "https://files.catbox.moe/a6pqf1.jpg" };
+          imageBuffer = { url: DEFAULT_IMAGE };
         }
       } else {
-        imageBuffer = { url: "https://files.catbox.moe/a6pqf1.jpg" };
+        imageBuffer = { url: DEFAULT_IMAGE };
       }
 
       await sock.sendMessage(m.chat, { image: imageBuffer, caption: text }, { quoted: m });
